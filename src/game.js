@@ -201,11 +201,11 @@ let last=0;function loop(t){audioTick();if(document.body.dataset.mode!==mode)doc
 if(mode=='over')S.ot+=dt;if(mode=='play')update(dt);else if(S){bgY+=40*dt}
 if(SCENES.includes(mode))drawScene();else draw();if(mode=='over')drawOver();
 requestAnimationFrame(loop)}
-const COND={lost0:()=>!S.lost,dur90:()=>S.dur<=90,leak0:()=>!S.leaks,nobomb:()=>!S.bombsUsed,boss60:()=>(S.bossDur||999)<60};
+const COND={lost0:()=>!S.lost,dur90:()=>S.dur<=90,dur100:()=>S.dur<=100,leak0:()=>!S.leaks,nobomb:()=>!S.bombsUsed,boss60:()=>(S.bossDur||999)<60};
 function starsOf(){if(!S.won||!S.mis)return 0;let n=1;for(const c of S.mis.est)if(COND[c[0]]())n++;return n}
-function leak(){ft('A VILA FOI ATINGIDA!',W/2,H-150,'#ff8a7a');S.flash=.18;const m=S.mis;if(S.leaks==1)radio('C1-02');else if(S.leaks==2)radio('C1-03');if(m&&S.leaks>=m.vida){S.vilaCaiu=true;endRun(false)}}
+function leak(){const m=S.mis,d=m&&m.def||{atingida:'A VILA FOI ATINGIDA!',lk:['C1-02','C1-03'],fim:'C1-05'};ft(d.atingida,W/2,H-150,'#ff8a7a');S.flash=.18;if(d.lk[S.leaks-1])radio(d.lk[S.leaks-1]);if(m&&S.leaks>=m.vida){S.vilaCaiu=true;endRun(false)}}
 function winMission(){if(S.victory)return;S.victory=true;S.vt=0;S.tr={t:0,done:true};EB=[];if(S.mis&&S.mis.tipo=='chefe')S.bossDur=S.t-(S.bossT0||S.t);radio(S.mis?S.mis.r.vitoria:(S.story==1?'C1-06':'G11'))}
-function endRun(victory){if(mode=='over')return;mode='over';if(!victory)radio(S.vilaCaiu?'C1-05':'G05');S.won=!!victory;S.ot=0;S.dur=Math.max((performance.now()-S.t0)/1000,S.t);S.xpRun=xpForRun(S.kills.caca,S.kills.bomb,S.bosses);const stg=Math.min(S.stage,S.bosses+1),mid=victory&&S.mid?S.mid:null;S.stars=starsOf();const st=story();
+function endRun(victory){if(mode=='over')return;mode='over';if(!victory)radio(S.vilaCaiu&&S.mis.def&&S.mis.def.fim||'G05');S.won=!!victory;S.ot=0;S.dur=Math.max((performance.now()-S.t0)/1000,S.t);S.xpRun=xpForRun(S.kills.caca,S.kills.bomb,S.bosses);const stg=Math.min(S.stage,S.bosses+1),mid=victory&&S.mid?S.mid:null;S.stars=starsOf();const st=story();
  if(logged()){S.sync='saving';S.res=null;submitRun('historia',stg,S.dur,{caca:S.kills.caca,bombardeiro:S.kills.bomb},S.bosses,S.coins,mid).then(r=>{if(r&&!r.error){S.res=r;S.sync='ok';if(r.level_up)pendingLv=r.level_after}else{S.sync='err';S.err=(r&&r.error)||''}})}
  else{const a=levelFromXp(SAVE.xp);let mr=null;if(mid&&!st.claimed.includes(mid)){const rc=MISSIONS[mid].rec;mr={xp:rc.xp,moedas:rc.moedas,first:true};st.claimed.push(mid)}
   SAVE.xp+=S.xpRun+(mr?mr.xp:0);SAVE.coins+=S.coins+(mr?mr.moedas:0);persist();const b=levelFromXp(SAVE.xp);S.res={xp_earned:S.xpRun,level_before:a,level_after:b,level_up:b>a,coins_earned:S.coins,mission_reward:mr};if(b>a)pendingLv=b}
@@ -218,7 +218,7 @@ function start(story,mid){reset();mode='play';if(story){S.story=story;S.stage=CH
 function goTitle(){reset();Q=[];if(pendingLv){Q.push({t:'lv',lv:pendingLv});pendingLv=0}for(const c of pendingCards)Q.push({t:'card',id:c});pendingCards=[];showNext()}
 function showNext(){const n=Q.shift();if(!n){mode='title';return}if(n.t=='lv'){lvShow=n.lv;mode='levelup';radio(n.lv==2?'G13':'G12')}else openCard(n.id,showNext)}
 function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.res;
- txt(S.won?'MISSÃO CUMPRIDA!':(S.vilaCaiu?'A VILA CAIU':'FIM DE JOGO'),W/2,H/2-(M?136:110),S.won?36:42,S.won?'#ffd23f':'#fff');
+ txt(S.won?'MISSÃO CUMPRIDA!':(S.vilaCaiu?(S.mis.def?S.mis.def.caiu:'A VILA CAIU'):'FIM DE JOGO'),W/2,H/2-(M?136:110),S.won?36:42,S.won?'#ffd23f':'#fff');
  if(M){txt(S.mis.nome,W/2,H/2-112,14,'#9fc4ff');for(let i=0;i<3;i++)txt('★',W/2-36+i*36,H/2-80,30,i<(S.stars||0)?'#ffd23f':'#3a4558')}
  const yX=H/2-(M?40:50),yC=yX+36,yR=yC+26,yL=M?yR+30:yC+44,yB=yL+12,yN=yB+34,yT=yN+44;
  if(logged()&&S.sync=='saving')txt('Salvando na conta...',W/2,yX,18,'#9fc4ff');
@@ -336,7 +336,7 @@ function radio(id){const r=RADIO[id];if(!r)return;const now=performance.now();if
 function drawRadio(){if(!RAD)return;const now=performance.now();if(now>RAD.until){RAD=null;return}const r=RADIO[RAD.id],w=WHO[r.who],lines=wrapLines(r.txt,W-48,14),h=30+lines.length*19;
  X.globalAlpha=Math.max(0,Math.min(1,(RAD.until-now)/300,(now-RAD.t0)/120+.2));X.fillStyle='rgba(5,14,34,.86)';X.fillRect(12,92,W-24,h);X.strokeStyle=w.cor;X.lineWidth=1.5;X.strokeRect(12,92,W-24,h);
  txt(w.nome,24,109,11,w.cor,'left');lines.forEach((l,i)=>txtn(l,24,129+i*19,14,'#fff','left'));X.globalAlpha=1}
-function drawMis(){if(!S.mis||mode!='play')return;const m=S.mis,t=m.tipo=='abates'?'ABATES  '+Math.min(S.kills.caca,m.alvo.caca)+' / '+m.alvo.caca:m.tipo=='defesa'?'BOMBARDEIROS  '+Math.min(S.kills.bomb,m.alvo.bombardeiro)+' / '+m.alvo.bombardeiro+'     VILA  '+'♥'.repeat(Math.max(0,m.vida-S.leaks))+'♡'.repeat(Math.min(m.vida,S.leaks)):'DERROTE O CHEFE';
+function drawMis(){if(!S.mis||mode!='play')return;const m=S.mis,t=m.tipo=='abates'?'ABATES  '+Math.min(S.kills.caca,m.alvo.caca)+' / '+m.alvo.caca:m.tipo=='defesa'?'BOMBARDEIROS  '+Math.min(S.kills.bomb,m.alvo.bombardeiro)+' / '+m.alvo.bombardeiro+'     '+(m.def?m.def.nome:'VILA')+'  '+'♥'.repeat(Math.max(0,m.vida-S.leaks))+'♡'.repeat(Math.min(m.vida,S.leaks)):'DERROTE O CHEFE';
  const w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066')}
 function startMission(mid){const m=MISSIONS[mid],c=CHAPTERS[m.cap-1];const seq=(c.missoes[0]==mid?c.abertura:[]).filter(k=>!story().seen.includes(k));seq.forEach(cardImg);c.encerramento.forEach(cardImg);
  const chain=i=>{if(i>=seq.length){playIdx=selIdx();start(m.cap,mid);return}openCard(seq[i],()=>chain(i+1))};chain(0)}

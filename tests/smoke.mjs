@@ -1,0 +1,69 @@
+// Teste de fumaça do jogo (sem navegador): node tests/smoke.mjs
+// Monta uma cópia instrumentada do game.js e simula toques, partidas, missões e capítulos.
+import fs from 'fs'; import os from 'os'; import path from 'path'; import { pathToFileURL } from 'url'
+const SRC = path.resolve(import.meta.dirname, '../src'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'tf-')), U = (p) => pathToFileURL(p).href
+const ASSET = /^import (\w+) from '\.\/assets\/[^']+'\n/gm, names = (s) => [...s.matchAll(/^import (\w+) from '\.\/assets\/[^']+'$/gm)].map((m) => m[1])
+let a = fs.readFileSync(SRC + '/audio.js', 'utf8'); const an = names(a)
+fs.writeFileSync(TMP + '/audio_t.mjs', 'const __glob=()=>({});' + an.map((n) => `const ${n}='${n}';`).join('') + '\n' + a.replace(ASSET, '').replaceAll('import.meta.glob(', '__glob('))
+let g = fs.readFileSync(SRC + '/game.js', 'utf8'); const gn = names(g)
+g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').replaceAll('import.meta.glob(', '__glob(')
+for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
+const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
+const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},saveCloudStory=globalThis.__saveStory||(()=>{});\n"
+const tail = '\nglobalThis.__dbg={get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt};\n'
+fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
+
+const L = { window: {}, canvas: {} }
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true } })
+const canvas = { width: 0, height: 0, style: {}, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: 480, height: 854 }), setPointerCapture() {}, addEventListener: (t, f) => { (L.canvas[t] ??= []).push(f) } }
+globalThis.document = { getElementById: () => canvas, body: { dataset: {} }, addEventListener() {}, createElement: () => ({ canPlayType: () => '' }) }
+globalThis.Image = class { constructor() { this.complete = true; this.naturalWidth = 100; this.naturalHeight = 100 } set src(v) {} }
+const mem = { tf_save: JSON.stringify({ coins: 0, xp: 0, owned: ['comum'], sel: 0 }) }
+globalThis.localStorage = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v) } }
+globalThis.innerWidth = 480; globalThis.innerHeight = 854
+globalThis.addEventListener = (t, f) => { (L.window[t] ??= []).push(f) }
+let cb = null; globalThis.requestAnimationFrame = (f) => { cb = f }
+globalThis.__cloud = { user: null, state: null }
+await import(U(TMP + '/game_t.mjs'))
+
+const ok = (c, m) => { console.log(c ? 'OK   ' : 'FALHA', m); if (!c) process.exitCode = 1 }
+const tapAt = (x, y) => L.canvas.pointerdown.forEach((f) => f({ clientX: x, clientY: y, pointerId: 1 }))
+let t = 0; const step = (n) => { for (let i = 0; i < n; i++) { t += 16.7; const f = cb; cb = null; f(t) } }
+const mode = () => document.body.dataset.mode, D = __dbg
+D.SAVE.story = { seen: ['P0', '1A', '1B', 'A1', 'A2', 'A3'], done: [], since: 0 }
+const cards = []
+const drain = () => { for (let k = 0; k < 12 && (mode() === 'card' || mode() === 'levelup'); k++) { if (mode() === 'card') cards.push(D.CARD.id); tapAt(240, 300); step(1); tapAt(240, 300); step(2) } }
+const toBase = () => { step(70); tapAt(240, 500); step(2); drain() }
+const misBtn = (i) => [400, 140 + i * 168 + 106], chBtn = (i) => [400, 124 + i * 92 + 44]
+const toCap = (ch) => { for (let i = 0; i < 4 && mode() !== 'title'; i++) { tapAt(240, 814); step(2) } tapAt(391, 320); step(2); tapAt(135, 346); step(2); tapAt(...chBtn(ch - 1)); step(2) }
+const start = (ch, i) => { toCap(ch); tapAt(...misBtn(i)); step(2); drain(); D.P.inv = 1e9; step(150) }
+const winA = (n) => { D.E.length = 0; D.S.kills.caca = n - 1; D.kill(D.addE(0, 100, 100)); step(180) }
+const winD = (n) => { D.E.length = 0; D.S.kills.bomb = n - 1; const b = D.addE(1, 200, 200); b.press = 1; D.kill(b); step(180) }
+const winB = () => { D.S.bt = 0; step(3); D.kill(D.S.boss); step(180) }
+const leak = () => { const b = D.addE(1, 200, 300); b.press = 1; b.y = 865; step(3) }
+
+step(3); ok(mode() === 'title', 'abre na base')
+// ---- capítulo 1 (regressão) ----
+start(1, 0); ok(D.S.mid === '1-1' && D.S.stage === 1, 'cap. 1, missão 1-1 começa no cenário 1'); winA(40); ok(D.S.won && D.S.stars === 3, '1-1 vencida com 3 estrelas')
+toBase(); start(1, 1); leak(); ok(D.S.leaks === 1 && D.RAD && D.RAD.id === 'C1-02', '1-2: vazamento da vila toca a fala C1-02'); winD(6); ok(D.S.won, '1-2 vencida')
+toBase(); start(1, 2); winB(); ok(D.S.won && D.story().done.includes(1), '1-3 vencida conclui o capítulo 1'); toBase()
+// ---- capítulo 2 ----
+D.SAVE.xp = 0; toCap(2); ok(mode() === 'chapters', 'capítulo 2 bloqueado abaixo do nível 5')
+D.SAVE.xp = 900; toCap(2); ok(mode() === 'cap' && D.misOpen('2-1') && !D.misOpen('2-2') && !D.misOpen('2-3'), 'nível 5: abre o capítulo 2, só a missão 2-1 liberada')
+tapAt(...misBtn(0)); step(2); ok(mode() === 'card' && D.CARD.id === '2A', 'primeira vez no cap. 2: abre o cartão 2A')
+tapAt(240, 300); step(1); tapAt(240, 300); step(2); ok(mode() === 'play' && D.S.mid === '2-1' && D.S.stage === 2, 'depois do cartão começa a 2-1, no cenário 2')
+D.P.inv = 1e9; step(150); winA(50)
+ok(D.S.won && D.S.stars === 3 && D.S.kills.caca === 50, '2-1: 50 caças derrubados, 3 estrelas')
+ok(D.S.res.mission_reward && D.S.res.mission_reward.xp === 80 && D.S.res.mission_reward.moedas === 40, '2-1: recompensa de 80 XP e 40 moedas')
+toBase(); toCap(2); ok(D.misOpen('2-2') && !D.misOpen('2-3'), 'vencer a 2-1 libera a 2-2')
+tapAt(...misBtn(1)); step(2); D.P.inv = 1e9; step(150); ok(D.S.mid === '2-2' && D.S.mis.def.nome === 'PORTO', '2-2: defesa do porto começa')
+leak(); ok(D.S.leaks === 1 && (!D.RAD || D.RAD.id !== 'C1-02'), '2-2: 1º vazamento NÃO toca a fala da vila (C1-02)')
+leak(); ok(D.S.leaks === 2 && (!D.RAD || D.RAD.id !== 'C1-03'), '2-2: 2º vazamento também sem fala da vila')
+leak(); ok(mode() === 'over' && D.S.vilaCaiu && !D.S.won && D.RAD.id === 'G05', '2-2: 3º vazamento derruba o porto (derrota, fala G05)')
+toBase(); start(2, 1); winD(8); ok(D.S.won && D.S.stars === 3 && D.S.res.mission_reward.xp === 120 && D.S.res.mission_reward.moedas === 55, '2-2 vencida: 3 estrelas e 120 XP + 55 moedas')
+toBase(); toCap(2); ok(D.misOpen('2-3'), 'vencer a 2-2 libera a 2-3')
+tapAt(...misBtn(2)); step(2); D.P.inv = 1e9; step(150); ok(D.S.mid === '2-3' && D.S.mis.tipo === 'chefe' && D.S.stage === 2, '2-3: missão do chefe começa')
+winB(); ok(D.S.won && D.S.stars === 3 && D.S.res.mission_reward.xp === 200 && D.S.res.mission_reward.moedas === 150, '2-3: chefe derrotado, 3 estrelas, 200 XP + 150 moedas')
+ok(D.story().done.includes(2) && D.pendingCards.includes('2B'), 'capítulo 2 concluído, cartão 2B na fila'); toBase()
+ok(mode() === 'title' && cards.includes('2B') && D.story().seen.includes('2B'), 'cartão 2B aparece e volta à base')
+process.exit(process.exitCode || 0)
