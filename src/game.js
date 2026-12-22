@@ -201,7 +201,7 @@ let last=0;function loop(t){audioTick();if(document.body.dataset.mode!==mode)doc
 if(mode=='over')S.ot+=dt;if(mode=='play')update(dt);else if(S){bgY+=40*dt}
 if(SCENES.includes(mode))drawScene();else draw();if(mode=='over')drawOver();
 requestAnimationFrame(loop)}
-const COND={lost0:()=>!S.lost,dur90:()=>S.dur<=90,dur100:()=>S.dur<=100,leak0:()=>!S.leaks,nobomb:()=>!S.bombsUsed,boss60:()=>(S.bossDur||999)<60};
+const COND={lost0:()=>!S.lost,dur90:()=>S.dur<=90,dur100:()=>S.dur<=100,dur110:()=>S.dur<=110,leak0:()=>!S.leaks,nobomb:()=>!S.bombsUsed,boss60:()=>(S.bossDur||999)<60};
 function starsOf(){if(!S.won||!S.mis)return 0;let n=1;for(const c of S.mis.est)if(COND[c[0]]())n++;return n}
 function leak(){const m=S.mis,d=m&&m.def||{atingida:'A VILA FOI ATINGIDA!',lk:['C1-02','C1-03'],fim:'C1-05'};ft(d.atingida,W/2,H-150,'#ff8a7a');S.flash=.18;if(d.lk[S.leaks-1])radio(d.lk[S.leaks-1]);if(m&&S.leaks>=m.vida){S.vilaCaiu=true;endRun(false)}}
 function winMission(){if(S.victory)return;S.victory=true;S.vt=0;S.tr={t:0,done:true};EB=[];if(S.mis&&S.mis.tipo=='chefe')S.bossDur=S.t-(S.bossT0||S.t);radio(S.mis?S.mis.r.vitoria:(S.story==1?'C1-06':'G11'))}
