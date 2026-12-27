@@ -10,7 +10,7 @@ g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').rep
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
 const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt};\n'
+const tail = '\nglobalThis.__dbg={get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 const L = { window: {}, canvas: {} }
@@ -92,4 +92,22 @@ winD(12); ok(D.S.won && D.S.res.mission_reward.xp === 180 && D.S.res.mission_rew
 toBase(); start(4, 2); ok(D.S.mid === '4-3' && D.S.stage === 4, '4-3: chefe no cenário 4'); winB()
 ok(D.S.won && D.S.res.mission_reward.xp === 280 && D.S.res.mission_reward.moedas === 210 && D.story().done.includes(4) && D.pendingCards.includes('4B'), '4-3: 280 XP + 210 moedas, capítulo 4 concluído, cartão 4B na fila'); toBase()
 ok(mode() === 'title' && cards.includes('4B'), 'cartão 4B aparece e volta à base')
+// ---- modo infinito (parte 1: ondas) ----
+for (let i = 0; i < 4 && mode() !== 'title'; i++) { tapAt(240, 814); step(2) }
+tapAt(391, 320); step(2); tapAt(400, 442); step(2)
+ok(mode() === 'play' && D.S.inf === true, 'Quadro de missões: MODO INFINITO começa uma partida infinita')
+D.P.inv = 1e9; step(150); ok(D.S.wave === 1 && D.S.wq.b === 0 && !D.S.boss, 'depois da abertura, onda 1 só com caças')
+step(60 * 3); ok(D.E.every((e) => e.k === 0) && D.S.boss == null, 'onda 1: só caças e nada de chefe fora de hora')
+D.S.wq.f = 0; D.S.wq.b = 0; D.E.length = 0; step(3); ok(D.S.wbreak > 0, 'onda esvaziada: pausa antes da próxima (com drop garantido)')
+ok(D.PU.some((p) => p.t === 'pile' || p.t === 'repair'), 'a pausa entrega um drop garantido')
+step(60 * 4); ok(D.S.wave === 2, 'depois da pausa começa a onda 2')
+D.S.wq.f = 0; D.S.wq.b = 0; D.E.length = 0; step(3); step(60 * 4); ok(D.S.wave === 3 && (D.S.wq.b >= 1 || D.E.some((e) => e.k === 1)), 'onda 3 já traz bombardeiro')
+D.S.wave = 4; D.S.wq.f = 0; D.S.wq.b = 0; D.E.length = 0; step(3); step(60 * 4)
+ok(D.S.wave === 5, 'onda 5 é a do chefe'); step(60 * 3); ok(D.S.boss && D.RAD && (D.RAD.id === 'G07' || D.RAD.id === 'G08'), 'o chefe entra na onda 5 (falas G07 e G08)')
+D.kill(D.S.boss); step(60 * 7); ok(D.S.stage === 2 && D.S.bosses === 1, 'chefe derrotado: transição e cenário 2')
+ok(D.waveComp(6).f < D.waveComp(7).f && D.waveComp(5).f === 6 && D.waveComp(32).f === D.waveComp(33).f && D.waveComp(2).f < D.waveComp(33).f, 'onda 6 é de respiro (30% menos) e a quantidade para de crescer na onda 30')
+D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; D.hurt(); step(3)
+ok(mode() === 'over' && D.S.inf && D.S.wave >= 5 && D.SAVE.bestWave === D.S.wave && D.S.newBest === true, 'morreu: onda alcançada guardada como recorde ('+D.S.wave+')')
+toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; step(150); D.hurt(); step(3)
+ok(mode() === 'over' && !D.S.newBest, 'partida pior que o recorde: sem "novo recorde"')
 process.exit(process.exitCode || 0)

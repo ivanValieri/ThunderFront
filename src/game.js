@@ -124,12 +124,13 @@ if(S.r8t&&S.t>=S.r8t){S.r8t=0;if(S.boss)radio('G08')}
 if(S.boss&&S.boss.hp>0){const f=S.boss.hp/S.boss.max;if(f<=.5&&!S.r9){S.r9=1;radio('G09')}if(f<=.15&&!S.r10){S.r10=1;radio('G10')}}
 if(S.mis&&S.mis.tipo=='abates'&&!S.victory&&mode=='play'){const k=S.kills.caca,a=S.mis.alvo.caca;if(k>=a/2&&!S.rh){S.rh=1;radio(S.mis.r.meio)}if(k>=a-5&&!S.rf){S.rf=1;radio(S.mis.r.falta)}if(k>=a)winMission()}
 if(S.mis&&S.mis.tipo=='defesa'&&!S.victory&&mode=='play'){const k=S.kills.bomb,a=S.mis.alvo.bombardeiro;if(k>=a/2&&!S.rh){S.rh=1;radio(S.mis.r.meio)}if(k>=a-1&&!S.rf){S.rf=1;radio(S.mis.r.falta)}if(k>=a)winMission()}
+if(S.inf&&mode=='play')waves(dt);
 if(S.victory){S.vt+=dt;if(S.vt>1.9){S.victory=false;endRun(true);return}}
 P.inv-=dt;P.cd-=dt;if(S.tr)P.inv=Math.max(P.inv,.1);if(P.cd<=0&&!(S.tr&&S.tr.t>2)){shoot();P.cd=P.pl.cd}
-S.sp-=dt;if(S.sp<=0&&!S.boss&&!S.tr&&mt()!='defesa'){S.sp=Math.max(1.3,3-S.stage*.25);const x0=70+Math.random()*(W-140),n=5,ph=Math.random()*6,fv=Math.floor(Math.random()*3);
+S.sp-=dt;if(S.sp<=0&&!S.boss&&!S.tr&&!S.inf&&mt()!='defesa'){S.sp=Math.max(1.3,3-S.stage*.25);const x0=70+Math.random()*(W-140),n=5,ph=Math.random()*6,fv=Math.floor(Math.random()*3);
 for(let i=0;i<n;i++)addE(0,x0+(i-2)*38,-20-Math.abs(i-2)*34,ph,fv)}
-S.sm-=dt;if(S.sm<=0&&!S.boss&&!S.tr&&mt()!='abates'){S.sm=mt()=='defesa'?4.2:Math.max(4,8-S.stage);const eb=addE(1,70+Math.random()*(W-140),-50);if(mt()=='defesa')eb.press=1}
-S.bt-=dt;if(S.bt<=0&&!S.boss&&!S.tr){S.boss=addE(2,W/2,-120);S.bossT0=S.t;radio('G07');S.r8t=S.t+3.6;S.r9=0;S.r10=0}
+S.sm-=dt;if(S.sm<=0&&!S.boss&&!S.tr&&!S.inf&&mt()!='abates'){S.sm=mt()=='defesa'?4.2:Math.max(4,8-S.stage);const eb=addE(1,70+Math.random()*(W-140),-50);if(mt()=='defesa')eb.press=1}
+S.bt-=dt;if(S.bt<=0&&!S.boss&&!S.tr&&!S.inf){S.boss=addE(2,W/2,-120);S.bossT0=S.t;radio('G07');S.r8t=S.t+3.6;S.r9=0;S.r10=0}
 for(const e of E.slice()){e.f-=dt;e.cd-=dt;
 if(e.k==0){e.y+=e.vy*dt;e.x+=Math.sin(S.t*2+e.ph)*e.vx*dt;if(e.cd<=0&&e.y>0&&e.y<H*.6){aim(e,170);e.cd=3+Math.random()*3}}
 else if(e.k==1){if(e.press){e.y+=38*dt;e.x=Math.max(40,Math.min(W-40,e.x+Math.sin(S.t+e.ph)*40*dt))}else if(e.y<150)e.y+=e.vy*dt;else{e.x+=Math.sin(S.t+e.ph)*50*dt;e.y+=12*dt}
@@ -190,7 +191,7 @@ if(S.flash>0){X.fillStyle='rgba(255,240,200,'+Math.min(.8,S.flash*2)+')';X.fillR
 for(const f of FT){X.globalAlpha=Math.max(0,1-f.t);txt(f.s,f.x,f.y,15,f.c);X.globalAlpha=1}
 {const ci=DROPIMG.coin;if(ci.naturalWidth)X.drawImage(ci,170,38,16,16*ci.naturalHeight/ci.naturalWidth);txt(String(S.coins),192,52,13,'#ffd23f','left')}
 if(mode=='play')drawCmd();
-drawSnd();drawRadio();drawMis();txt('XP  +'+xpForRun(S.kills.caca,S.kills.bomb,S.bosses),14,30,20,'#fff','left');txt('NÍVEL '+lvlNow(),W-14,30,14,'#cfe3ff','right');
+drawSnd();drawRadio();drawMis();drawInf();txt('XP  +'+xpForRun(S.kills.caca,S.kills.bomb,S.bosses),14,30,20,'#fff','left');txt('NÍVEL '+lvlNow(),W-14,30,14,'#cfe3ff','right');
 txt('FASE '+S.stage+'   ARMA '+P.level,14,52,13,'#cfe3ff','left');for(let i=0;i<P.lives;i++){const im=PLIMG[playIdx];if(im.naturalWidth)X.drawImage(im,W-32-i*26,44,22,22*im.naturalHeight/im.naturalWidth)}
 if(S.tr&&mode=='play'){const T=S.tr.t;let r=490;if(T>2&&T<2.8)r=490*(1-(T-2)/.8);else if(T>=2.8&&T<3.3)r=0;else if(T>=3.3)r=490*Math.min(1,(T-3.3)/.9);
 if(r<490){X.fillStyle='#000';X.beginPath();X.rect(0,0,W,H);X.arc(W/2,H/2,Math.max(r,0),0,7);X.fill('evenodd')}
@@ -206,9 +207,10 @@ function starsOf(){if(!S.won||!S.mis)return 0;let n=1;for(const c of S.mis.est)i
 function leak(){const m=S.mis,d=m&&m.def||{atingida:'A VILA FOI ATINGIDA!',lk:['C1-02','C1-03'],fim:'C1-05'};ft(d.atingida,W/2,H-150,'#ff8a7a');S.flash=.18;if(d.lk[S.leaks-1])radio(d.lk[S.leaks-1]);if(m&&S.leaks>=m.vida){S.vilaCaiu=true;endRun(false)}}
 function winMission(){if(S.victory)return;S.victory=true;S.vt=0;S.tr={t:0,done:true};EB=[];if(S.mis&&S.mis.tipo=='chefe')S.bossDur=S.t-(S.bossT0||S.t);radio(S.mis?S.mis.r.vitoria:(S.story==1?'C1-06':'G11'))}
 function endRun(victory){if(mode=='over')return;mode='over';if(!victory)radio(S.vilaCaiu&&S.mis.def&&S.mis.def.fim||'G05');S.won=!!victory;S.ot=0;S.dur=Math.max((performance.now()-S.t0)/1000,S.t);S.xpRun=xpForRun(S.kills.caca,S.kills.bomb,S.bosses);const stg=Math.min(S.stage,S.bosses+1),mid=victory&&S.mid?S.mid:null;S.stars=starsOf();const st=story();
- if(logged()){S.sync='saving';S.res=null;submitRun('historia',stg,S.dur,{caca:S.kills.caca,bombardeiro:S.kills.bomb},S.bosses,S.coins,mid).then(r=>{if(r&&!r.error){S.res=r;S.sync='ok';if(r.level_up)pendingLv=r.level_after}else{S.sync='err';S.err=(r&&r.error)||''}})}
+ if(logged()){S.sync='saving';S.res=null;submitRun(S.inf?'infinito':'historia',stg,S.dur,{caca:S.kills.caca,bombardeiro:S.kills.bomb},S.bosses,S.coins,mid).then(r=>{if(r&&!r.error){S.res=r;S.sync='ok';if(r.level_up)pendingLv=r.level_after}else{S.sync='err';S.err=(r&&r.error)||''}})}
  else{const a=levelFromXp(SAVE.xp);let mr=null;if(mid&&!st.claimed.includes(mid)){const rc=MISSIONS[mid].rec;mr={xp:rc.xp,moedas:rc.moedas,first:true};st.claimed.push(mid)}
   SAVE.xp+=S.xpRun+(mr?mr.xp:0);SAVE.coins+=S.coins+(mr?mr.moedas:0);persist();const b=levelFromXp(SAVE.xp);S.res={xp_earned:S.xpRun,level_before:a,level_after:b,level_up:b>a,coins_earned:S.coins,mission_reward:mr};if(b>a)pendingLv=b}
+ if(S.inf&&S.wave>(SAVE.bestWave||0)){SAVE.bestWave=S.wave;persist();S.newBest=true}
  st.since=(st.since||0)+1;
  if(victory&&S.mid)st.stars[S.mid]=Math.max(st.stars[S.mid]||0,S.stars);
  if(victory&&S.story&&(!S.mid||S.mis.ultima)){if(!st.done.includes(S.story))st.done.push(S.story);for(const c of CHAPTERS[S.story-1].encerramento)if(!st.seen.includes(c)&&!pendingCards.includes(c))pendingCards.push(c);if(pendingCards.length)st.since=0}
@@ -220,6 +222,7 @@ function showNext(){const n=Q.shift();if(!n){mode='title';return}if(n.t=='lv'){l
 function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.res;
  txt(S.won?'MISSÃO CUMPRIDA!':(S.vilaCaiu?(S.mis.def?S.mis.def.caiu:'A VILA CAIU'):'FIM DE JOGO'),W/2,H/2-(M?136:110),S.won?36:42,S.won?'#ffd23f':'#fff');
  if(M){txt(S.mis.nome,W/2,H/2-112,14,'#9fc4ff');for(let i=0;i<3;i++)txt('★',W/2-36+i*36,H/2-80,30,i<(S.stars||0)?'#ffd23f':'#3a4558')}
+ if(S.inf){txt('ONDA ALCANÇADA: '+S.wave,W/2,H/2-82,20,'#ffe066');if(S.newBest)txt('NOVO RECORDE!',W/2,H/2-60,14,'#7CFC9A')}
  const yX=H/2-(M?40:50),yC=yX+36,yR=yC+26,yL=M?yR+30:yC+44,yB=yL+12,yN=yB+34,yT=yN+44;
  if(logged()&&S.sync=='saving')txt('Salvando na conta...',W/2,yX,18,'#9fc4ff');
  else if(logged()&&S.sync!='ok'){txt('Não foi possível salvar esta partida.',W/2,yX,16,'#ff8a7a');txt(errMsg(S.err),W/2,yX+26,13,'#cfe3ff')}
@@ -288,7 +291,7 @@ function drawMissions(){bgScene(.82);head('QUADRO DE MISSÕES');
  const im=PLIMG[idx];if(im.naturalWidth){const w=84,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,36,232,w,h)}
  txt('Avião: '+p.nome,130,262,16,p.cor,'left');txt('Power '+powerOf(p)+'   •   troque no hangar',130,284,13,'#ffb36b','left');
  btn('CAPÍTULOS',40,320,190,52,'#ffc400');btn('ARQUIVO',250,320,190,52,'#9fc4ff');
- lockedCard('MODO INFINITO',410);lockedCard('MISSÕES DIÁRIAS',490);
+ infCard();lockedCard('MISSÕES DIÁRIAS',490);
  backBtn();drawToast()}
 // ===== Modo história: cartões, capítulos e arquivo =====
 const CARDURL={},CARDIMG={};for(const [p,u] of Object.entries(import.meta.glob('./assets/story/cards/*.{jpg,jpeg,png,webp}',{eager:true,import:'default'})))CARDURL[p.split('/').pop().replace(/\.[^.]+$/,'')]=u;
@@ -352,6 +355,22 @@ function drawCap(){const c=CHAPTERS[capSel-1],st=story();bgScene(.84);head('CAP�
   txt('Recompensa: '+m.rec.xp+' XP · '+m.rec.moedas+' moedas'+(claimed?'  ✓ recebida':''),34,y+146,12,claimed?'#7CFC9A':'#ffd23f','left');
   if(open)btn(got?'REJOGAR':'JOGAR',W-130,y+84,100,44,'#ffc400');else txt('conclua a anterior',W-80,y+112,11,'#6b7a90')});
  backBtn();drawToast()}
+// ===== Modo infinito: ondas sem fim, chefe a cada 5 =====
+function waveComp(n){const c=Math.min(n,30),m=(n>1&&(n-1)%5==0)?.7:1;if(n%5==0)return{f:6,b:0,boss:1};return{f:Math.round((6+1.5*c)*m),b:Math.min(6,Math.floor(c/3)),boss:0}}
+function startWave(n){S.wave=n;S.wq=waveComp(n);S.wt=0;S.wt0=S.t;S.wbreak=0}
+function spawnForm(n){const x0=70+Math.random()*(W-140),ph=Math.random()*6,fv=Math.floor(Math.random()*3);for(let i=0;i<n;i++)addE(0,x0+(i-2)*38,-20-Math.abs(i-2)*34,ph,fv)}
+function waves(dt){if(S.tr)return;if(!S.wave){startWave(1);return}
+ if(S.wbreak>0){S.wbreak-=dt;if(S.wbreak<=0)startWave(S.wave+1);return}
+ const q=S.wq;S.wt-=dt;
+ if(S.wt<=0){
+  if(q.boss&&!S.boss){S.boss=addE(2,W/2,-120);S.bossT0=S.t;radio('G07');S.r8t=S.t+3.6;S.r9=0;S.r10=0;q.boss=0;S.wt=1.5}
+  else if(q.f>0&&(q.b<=0||Math.random()>.25)){const n=Math.min(5,q.f);spawnForm(n);q.f-=n;S.wt=Math.max(1.2,2.6-.03*S.wave)}
+  else if(q.b>0){addE(1,70+Math.random()*(W-140),-50);q.b--;S.wt=3.2}}
+ if(q.f<=0&&q.b<=0&&!q.boss&&!S.boss&&!E.length){ft('ONDA '+S.wave+' COMPLETA',W/2,H/2,'#7CFC9A');PU.push({x:W/2,y:110,t:P.lives<P.pl.lives?'repair':'pile'});S.wbreak=3}}
+function startInfinite(){playIdx=selIdx();start();S.inf=true;S.bt=1e9;S.wave=0}
+function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+(SAVE.bestWave||0),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
+function drawInf(){if(!S.inf||mode!='play')return;const t='ONDA  '+S.wave+(S.wq&&!S.wbreak?'     RESTAM  '+(S.wq.f+S.wq.b+E.length):''),w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066');
+ if(S.wave&&S.wt0!=null&&S.t-S.wt0<2.2){X.globalAlpha=Math.min(1,(2.2-(S.t-S.wt0))/.6);txt('ONDA '+S.wave,W/2,H/2-70,44,'#ffe066');if(S.wq&&(S.wq.boss||S.boss))txt('CHEFE!',W/2,H/2-30,26,'#ff8a7a');X.globalAlpha=1}}
 function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
 function useBi(){const p=PLANES[bi];if(!ownsId(p.id)){mode='shop';return}if(selId()==p.id)return;
  if(logged()){const prev=cloud.state.selected;cloud.state.selected=p.id;chooseCloudPlane(p.id).then(ok=>{if(!ok){cloud.state.selected=prev;flash('Não foi possível trocar de avião.')}})}else{SAVE.sel=bi;persist()}
@@ -371,7 +390,7 @@ function tap(lx,ly){
  if(inR(lx,ly,W/2-80,792,160,44)){mode=mode=='cap'?'chapters':(mode=='chapters'||mode=='archive')?'missions':'title';shopConfirm=-1;return}
  if(mode=='hangar'){if(inR(lx,ly,W/2-140,640,280,56))useBi();else if(ly>180&&ly<600)act(lx<W/2?'ArrowLeft':'ArrowRight')}
  else if(mode=='shop'){PLANES.forEach((p,i)=>{if(inR(lx,ly,150,124+i*164+98,170,40))buy(i)})}
- else if(mode=='missions'){if(inR(lx,ly,40,320,190,52))mode='chapters';else if(inR(lx,ly,250,320,190,52))mode='archive'}
+ else if(mode=='missions'){if(inR(lx,ly,40,320,190,52))mode='chapters';else if(inR(lx,ly,250,320,190,52))mode='archive';else if(inR(lx,ly,W-130,418,100,48))startInfinite()}
  else if(mode=='cap'){CHAPTERS[capSel-1].missoes.forEach((mid,i)=>{if(misOpen(mid)&&inR(lx,ly,W-130,140+i*168+84,100,44))startMission(mid)})}
  else if(mode=='chapters'){CHAPTERS.forEach((c,i)=>{if(inR(lx,ly,W-140,124+i*92+24,120,40))startChapter(c.id)})}
  else if(mode=='archive'){archiveRows().forEach((id,i)=>{if(inR(lx,ly,20,124+i*58,440,50))openCard(id,()=>{mode='archive'})})}}
