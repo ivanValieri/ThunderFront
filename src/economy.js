@@ -22,3 +22,6 @@ export function levelProgress(xp) {
 
 // Power = poder de combate (hoje só do avião; depois soma drone, upgrades e habilidades)
 export const powerOf = (p) => Math.round(100 * p.dmg * (0.13 / p.cd) * (1 + 0.1 * (p.lives - 3)))
+
+// Poder do drone: dano e cadência do drone sobre o dano do avião em uso (d = {dmg: fração do dano do avião, cd: segundos entre tiros})
+export const dronePower = (d, p) => Math.round(100 * p.dmg * d.dmg * (0.13 / d.cd))

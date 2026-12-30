@@ -7,6 +7,12 @@ import dr1 from './assets/drones/raro.png'
 import dr2 from './assets/drones/epico.png'
 import dr3 from './assets/drones/lendario.png'
 import boss1 from './assets/bosses/chefe1.png'
+import boss2 from './assets/bosses/chefe2.png'
+import boss3 from './assets/bosses/chefe3.png'
+import boss4 from './assets/bosses/chefe4.png'
+import boss5 from './assets/bosses/chefe5.png'
+import boss6 from './assets/bosses/chefe6.png'
+import boss7 from './assets/bosses/chefe7.png'
 import bg1 from './assets/backgrounds/fase1.jpg'
 import bg2 from './assets/backgrounds/fase2.jpg'
 import bg3 from './assets/backgrounds/fase3.jpg'
@@ -31,10 +37,10 @@ import dChest from './assets/drops/bau-suprimentos.png'
 import dCore from './assets/drops/nucleo-energia.png'
 import { unlockAudio, syncAudio, playSfx, playVoice, toggleMute, isMuted } from './audio.js'
 import { RADIO, WHO } from './radio.js'
-import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, COIN } from './economy.js'
+import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, dronePower, COIN } from './economy.js'
 import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, saveStory as saveCloudStory } from './cloud.js'
 import { CHAPTERS, CARDS, AMBIENT, AMBIENT_A_CADA, CARD_ORDER, MISSIONS } from './story.js'
-const PL_URLS=[pl0,pl1,pl2,pl3],BOSS_URLS=[boss1],BG_URLS=[bg1,bg2,bg3,bg4,bg5,bg6,bg7]
+const PL_URLS=[pl0,pl1,pl2,pl3],BOSS_URLS=[boss1,boss2,boss3,boss4,boss5,boss6,boss7],BG_URLS=[bg1,bg2,bg3,bg4,bg5,bg6,bg7]
 const C=document.getElementById('c'),X=C.getContext('2d'),W=480,H=854;C.width=W*2;C.height=H*2;
 let sc=1;function fit(){sc=Math.min(innerWidth/W,innerHeight/H);C.style.width=W*sc+'px';C.style.height=H*sc+'px'}
 addEventListener('resize',fit);fit();
@@ -43,6 +49,7 @@ const keys={};let mode='title',S,P,bgY=0,E=[],PB=[],EB=[],PU=[],PT=[],EX=[],FT=[
 const clouds=Array.from({length:7},()=>({x:Math.random()*W,y:Math.random()*H,s:30+Math.random()*50}));
 const ld=s=>{const i=new Image();i.src=s;return i};
 const PLIMG=PL_URLS.map(ld),BOSSIMG=BOSS_URLS.map(ld);
+const BOSSDRAW=[[250,187],[185,300],[270,256],[262,283],[258,284],[265,275],[262,281]],bossIdx=st=>(st-1)%BOSSDRAW.length,bossHold=st=>Math.max(165,66+BOSSDRAW[bossIdx(st)][1]/2);
 const PLANES=[{id:'comum',nome:'Comum',cor:'#9aa5b1',bc:'#ffe066',cost:0,lives:3,dmg:1,cd:.13,spd:300},{id:'raro',nome:'Raro',cor:'#3a8dff',bc:'#8fc8ff',cost:3000,lives:3,dmg:1.3,cd:.115,spd:310},{id:'epico',nome:'Épico',cor:'#e0453a',bc:'#ff9a8a',cost:15000,lives:4,dmg:1.7,cd:.105,spd:320},{id:'lendario',nome:'Lendário',cor:'#ffc400',bc:'#7fe6ff',cost:60000,lives:5,dmg:2.2,cd:.09,spd:330}];
 let SAVE={coins:0,xp:0,owned:['comum'],sel:0,drones:['comum'],selDrone:'comum'};try{const s=JSON.parse(localStorage.getItem('tf_save'));if(s&&Array.isArray(s.owned))SAVE=Object.assign(SAVE,s)}catch(e){}
 if(!(SAVE.sel>=0&&SAVE.sel<PLANES.length))SAVE.sel=0;
@@ -66,9 +73,10 @@ const logged=()=>!!(cloud.user&&cloud.state);
 const coinsNow=()=>logged()?cloud.state.coins:SAVE.coins;
 const ownsId=id=>logged()?cloud.state.owned.includes(id):SAVE.owned.includes(id);
 const selId=()=>logged()?cloud.state.selected:PLANES[SAVE.sel].id;
-const DRONES=[{id:'comum',nome:'Comum',cost:0},{id:'raro',nome:'Raro',cost:2000},{id:'epico',nome:'Épico',cost:10000},{id:'lendario',nome:'Lendário',cost:40000}];
+const DRONES=[{id:'comum',nome:'Comum',cost:0,dmg:.5,cd:.34},{id:'raro',nome:'Raro',cost:2000,dmg:.6,cd:.3},{id:'epico',nome:'Épico',cost:10000,dmg:.75,cd:.26},{id:'lendario',nome:'Lendário',cost:40000,dmg:1,cd:.22}];
 const ownsDrone=id=>id=='comum'||(logged()?(cloud.state.drones||[]).includes(id):SAVE.drones.includes(id));
 const selDroneId=()=>{const id=logged()?(cloud.state.selected_drone||'comum'):SAVE.selDrone;return ownsDrone(id)?id:'comum'};
+const totalPower=p=>powerOf(p)+(lvlNow()>=DRONE_LV?dronePower(DRONES[droneIdx()],p):0);
 const droneIdx=()=>Math.max(0,DRONES.findIndex(d=>d.id===selDroneId()));
 const mt=()=>S&&S.mis?S.mis.tipo:null;
 const xpNow=()=>logged()?cloud.state.xp:SAVE.xp;
@@ -94,7 +102,7 @@ function boom(x,y,n,c){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=40+Math
 function shoot(){const o={1:[[0,0]],2:[[-8,0],[8,0]],3:[[0,0],[-10,-90],[10,90]],4:[[-8,0],[8,0],[-14,-110],[14,110]],5:[[0,0],[-10,-70],[10,70],[-16,-160],[16,160]]}[P.level];
 o.forEach(a=>PB.push({x:P.x+a[0],y:P.y-18,vx:a[1],vy:-640,d:P.pl.dmg}))}
 function addE(k,x,y,ph,v){const d=enemyStats(k);
-const e={k,x,y,v:v??Math.floor(Math.random()*(k==0?3:2)),ph:ph||0,hp:d.hp,max:d.hp,armor:d.armor,r:d.r,vy:d.vy,vx:d.vx,cd:1+Math.random()*2,f:0};E.push(e);return e}
+const e={k,x,y,v:v??Math.floor(Math.random()*(k==0?3:2)),ph:ph||0,hp:d.hp,max:d.hp,armor:d.armor,r:d.r,vy:d.vy,vx:d.vx,cd:1+Math.random()*2,f:0};if(k==2)e.hy=bossHold(S.stage);E.push(e);return e}
 const spdM=()=>S.inf?(1+Math.min(.4,Math.max(0,S.wave-9)*.015))*Math.min(1.15,Math.max(.85,S.adapt||1)):1;
 function aim(e,sp){sp*=spdM();const a=Math.atan2(P.y-e.y,P.x-e.x);EB.push({x:e.x,y:e.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp})}
 function ring(e,n,sp,off){for(let i=0;i<n;i++){const a=off+i*6.283/n;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp})}}
@@ -136,7 +144,7 @@ if(S.mis&&S.mis.tipo=='abates'&&!S.victory&&mode=='play'){const k=S.kills.caca,a
 if(S.mis&&S.mis.tipo=='defesa'&&!S.victory&&mode=='play'){const k=S.kills.bomb,a=S.mis.alvo.bombardeiro;if(k>=a/2&&!S.rh){S.rh=1;radio(S.mis.r.meio)}if(k>=a-1&&!S.rf){S.rf=1;radio(S.mis.r.falta)}if(k>=a)winMission()}
 if(S.inf&&mode=='play')waves(dt);
 if(S.victory){S.vt+=dt;if(S.vt>1.9){S.victory=false;endRun(true);return}}
-if(P.drone){const D=P.drone,tx=P.x<W-80?P.x+52:P.x-52;D.x+=(tx-D.x)*Math.min(1,8*dt);D.y+=(P.y+14+Math.sin(S.t*3)*3-D.y)*Math.min(1,8*dt);D.cd-=dt;if(D.cd<=0&&!(S.tr&&S.tr.t>2)&&mode=='play'){PB.push({x:D.x,y:D.y-14,vx:0,vy:-640,d:P.pl.dmg*.5});D.cd=.34}}
+if(P.drone){const D=P.drone,tx=P.x<W-80?P.x+52:P.x-52;D.x+=(tx-D.x)*Math.min(1,8*dt);D.y+=(P.y+14+Math.sin(S.t*3)*3-D.y)*Math.min(1,8*dt);D.cd-=dt;if(D.cd<=0&&!(S.tr&&S.tr.t>2)&&mode=='play'){PB.push({x:D.x,y:D.y-14,vx:0,vy:-640,d:P.pl.dmg*DRONES[D.t].dmg});D.cd=DRONES[D.t].cd}}
 P.inv-=dt;P.cd-=dt;if(S.tr)P.inv=Math.max(P.inv,.1);if(P.cd<=0&&!(S.tr&&S.tr.t>2)){shoot();P.cd=P.pl.cd}
 S.sp-=dt;if(S.sp<=0&&!S.boss&&!S.tr&&!S.inf&&mt()!='defesa'){S.sp=Math.max(1.3,3-S.stage*.25);const x0=70+Math.random()*(W-140),n=5,ph=Math.random()*6,fv=Math.floor(Math.random()*3);
 for(let i=0;i<n;i++)addE(0,x0+(i-2)*38,-20-Math.abs(i-2)*34,ph,fv)}
@@ -146,7 +154,7 @@ for(const e of E.slice()){e.f-=dt;e.cd-=dt;
 if(e.k==0){if(e.zig){e.y+=e.vy*1.15*dt;e.x=Math.max(20,Math.min(W-20,e.x+Math.sin(S.t*4.5+e.ph)*e.vx*2.4*dt))}else{e.y+=e.vy*dt;e.x+=Math.sin(S.t*2+e.ph)*e.vx*dt}if(e.cd<=0&&e.y>0&&e.y<H*.6){aim(e,170);e.cd=3+Math.random()*3}}
 else if(e.k==1){if(e.press){e.y+=38*dt;e.x=Math.max(40,Math.min(W-40,e.x+Math.sin(S.t+e.ph)*40*dt))}else if(e.y<150)e.y+=e.vy*dt;else{e.x+=Math.sin(S.t+e.ph)*50*dt;e.y+=12*dt}
 if(e.cd<=0&&e.y>0){for(let i=-1;i<=1;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.25;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*190*spdM(),vy:Math.sin(a)*190*spdM()})}e.cd=1.7}}
-else{if(e.y<165)e.y+=e.vy*dt;else{e.x=W/2+Math.sin(S.t*.8)*80;
+else{if(e.y<e.hy)e.y+=e.vy*dt;else{e.x=W/2+Math.sin(S.t*.8)*80;
 if(e.cd<=0){if(Math.random()<.5)ring(e,14,150,S.t);else for(let i=-3;i<=3;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.18;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*220,vy:Math.sin(a)*220})}e.cd=1.2}}}
 if(e.press&&e.y>H+10){S.leaks++;E.splice(E.indexOf(e),1);leak()}else if(e.y>H+90)E.splice(E.indexOf(e),1)}
 P.energy=Math.min(100,P.energy+1.5*dt);for(let i=0;i<4;i++)P.scd[i]=Math.max(0,P.scd[i]-dt);
@@ -187,10 +195,10 @@ function audioTick(){syncAudio({music:mode=='play'?(S.boss?'chefe':'combate'):mo
 function draw(){X.setTransform(2,0,0,2,0,0);drawBG();
 for(const p of PU){const im=DROPIMG[p.t];if(!im||!im.naturalWidth)continue;const w=DSZ[p.t]*(1+.06*Math.sin(S.t*6+p.x)),h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,p.x-w/2,p.y-h/2,w,h)}
 for(const e of E){if(e.k==0){if(!sprite(FIGHTERS[e.v],e.x,e.y,56,e.f,1))plane(e.x,e.y,.9,e.f>0?'#fff':'#2e8b57',e.f>0?'#fff':'#1d6a40',true)}
-else if(e.k==2&&BOSSIMG[S.stage-1]&&sprite(BOSSIMG[S.stage-1],e.x,e.y,250,e.f,1)){}
+else if(e.k==2&&BOSSIMG[bossIdx(S.stage)]&&sprite(BOSSIMG[bossIdx(S.stage)],e.x,e.y,BOSSDRAW[bossIdx(S.stage)][0],e.f,1)){}
 else if(e.k==1&&sprite(BOMBERS[e.v],e.x,e.y,104,e.f,1)){}
 else bomber(e.x,e.y,e.k==2?1.7:.75,e.f>0);
-if(e.k==2){X.fillStyle='#0008';X.fillRect(60,76,W-120,8);X.fillStyle='#ff4a1c';X.fillRect(60,76,(W-120)*e.hp/e.max,8)}}
+if(e.k==2){X.fillStyle='#0008';X.fillRect(60,54,W-120,8);X.fillStyle='#ff4a1c';X.fillRect(60,54,(W-120)*e.hp/e.max,8)}}
 X.fillStyle=P.pl.bc;for(const b of PB)X.fillRect(b.x-2,b.y-9,4,16);
 for(const b of EB){X.fillStyle='#ff5a36';X.beginPath();X.arc(b.x,b.y,5,0,7);X.fill();X.fillStyle='#fff';X.beginPath();X.arc(b.x,b.y,2,0,7);X.fill()}
 if(mode!='over'&&P.drone){const im=DRONEIMG[P.drone.t];if(im.naturalWidth){const w=40,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,P.drone.x-w/2,P.drone.y-h/2,w,h)}}
@@ -266,7 +274,7 @@ function dronesBtn(){btn('DRONES',W-112,14,100,34,'#ffc400')}
 function drawToast(){if(performance.now()<toastT){const w=Math.min(W-30,toast.length*9+30);X.fillStyle='rgba(5,14,34,.94)';X.fillRect(W/2-w/2,H-132,w,34);txt(toast,W/2,H-110,15,'#7CFC9A')}}
 function badge(lv,cx,cy,h){const im=lv<=20?LVL_IMGS[lv-1]:null;if(im&&im.naturalWidth){const w=h*im.naturalWidth/im.naturalHeight;X.drawImage(im,cx-w/2,cy-h/2,w,h)}else{X.beginPath();X.arc(cx,cy,h/2,0,7);X.fillStyle='#0b1d3a';X.fill();X.strokeStyle='#ffc400';X.lineWidth=Math.max(2,h/16);X.stroke();txt(String(lv),cx,cy+h*.13,h*.42,'#ffc400')}}
 function levelPanel(x,y){const pr=levelProgress(xpNow());X.fillStyle='rgba(5,14,34,.86)';X.fillRect(x,y,236,58);badge(pr.level,x+44,y+29,48);
- txt('NÍVEL '+pr.level,x+86,y+22,14,'#fff','left');txt('POWER '+powerOf(PLANES[selIdx()]),x+228,y+22,12,'#ffb36b','right');
+ txt('NÍVEL '+pr.level,x+86,y+22,14,'#fff','left');txt('POWER '+totalPower(PLANES[selIdx()]),x+228,y+22,12,'#ffb36b','right');
  X.fillStyle='#fff3';X.fillRect(x+86,y+30,140,8);X.fillStyle='#9fe3ff';X.fillRect(x+86,y+30,140*pr.pct,8);
  txt(pr.need?fm(pr.cur)+' / '+fm(pr.need)+' XP':'NÍVEL MÁXIMO',x+86,y+53,11,'#cfe3ff','left')}
 function drawLevelUp(){bgScene(.86);const t=performance.now()/1000;badge(lvShow,W/2,H/2-60,300*(1+.04*Math.sin(t*3)));
@@ -283,7 +291,7 @@ function drawHangar(){const p=PLANES[bi],own=ownsId(p.id),inUse=selId()==p.id,t=
  const im=PLIMG[bi];if(im.naturalWidth){const w=230,h=w*im.naturalHeight/im.naturalWidth;X.globalAlpha=own?1:.35;X.drawImage(im,W/2-w/2,330-h/2+Math.sin(t*2)*6,w,h);X.globalAlpha=1}
  if(!own)txt('BLOQUEADO',W/2,340,26,'#fff');
  txt('◀',44,340,40,'#9fc4ff');txt('▶',W-44,340,40,'#9fc4ff');
- txt(p.nome.toUpperCase(),W/2,470,32,p.cor);txt((bi+1)+' / '+PLANES.length+(inUse&&own?'  •  EM USO':''),W/2,494,13,'#cfe3ff');txt('POWER '+powerOf(p),W/2,514,15,'#ffb36b');
+ txt(p.nome.toUpperCase(),W/2,470,32,p.cor);txt((bi+1)+' / '+PLANES.length+(inUse&&own?'  •  EM USO':''),W/2,494,13,'#cfe3ff');txt('POWER '+totalPower(p),W/2,514,15,'#ffb36b');
  [['VIDAS',p.lives/5],['DANO',p.dmg/2.2],['CADÊNCIA',.13/p.cd/1.5]].forEach((r,i)=>{const y=530+i*28;txt(r[0],70,y+9,13,'#cfe3ff','left');X.fillStyle='#fff3';X.fillRect(180,y,230,10);X.fillStyle=p.cor;X.fillRect(180,y,230*Math.min(1,r[1]),10)});
  btn(own?(inUse?'EM USO':'USAR ESTE AVIÃO'):'DISPONÍVEL NA LOJA',W/2-140,640,280,56,p.cor,own&&inUse);
  txt('Toque nas laterais ou use ← → para trocar de avião',W/2,740,13,'#9fc4ff');
@@ -304,9 +312,10 @@ function drawDrones(){const d=DRONES[di],pl=PLANES[di],own=ownsDrone(d.id),inUse
  if(!own)txt('BLOQUEADO',W/2,340,24,'#fff');
  txt('◀',44,340,40,'#9fc4ff');txt('▶',W-44,340,40,'#9fc4ff');
  txt(('DRONE '+d.nome).toUpperCase(),W/2,470,30,pl.cor);txt((di+1)+' / '+DRONES.length+(inUse?'  •  EM USO':''),W/2,494,13,'#cfe3ff');
- txt('Atira junto com o seu avião, sem poder ser destruído',W/2,524,13,'#cfe3ff');
- txt(own?(d.cost?'Já está na sua base':'Incluso de graça'):fm(d.cost)+' moedas',W/2,556,18,own?'#7CFC9A':'#ffd23f');
- if(!open)txt('O drone libera no nível '+DRONE_LV+' (você está no '+lv+')',W/2,590,14,'#ffb36b');
+ txt('POWER +'+dronePower(d,PLANES[Math.max(0,PLANES.findIndex(q=>q.id===selId()))]),W/2,516,15,'#ffb36b');
+ [['DANO',d.dmg],['CADÊNCIA',.22/d.cd/1.55]].forEach((r,i)=>{const y=528+i*0+i*24;txt(r[0],70,y+9,13,'#cfe3ff','left');X.fillStyle='#fff3';X.fillRect(180,y,230,10);X.fillStyle=pl.cor;X.fillRect(180,y,230*Math.min(1,r[1]),10)});
+ txt(own?(d.cost?'Já está na sua base':'Incluso de graça'):fm(d.cost)+' moedas',W/2,584,18,own?'#7CFC9A':'#ffd23f');
+ if(!open)txt('O drone libera no nível '+DRONE_LV+' (você está no '+lv+')',W/2,612,13,'#ffb36b');
  const can=coinsNow()>=d.cost,conf=dConf==di&&performance.now()<dConfT;
  btn(!own?(!open?'NÍVEL '+DRONE_LV:conf?'CONFIRMAR':can?'COMPRAR':'FALTAM '+fm(d.cost-coinsNow())):(inUse?'EM USO':'USAR ESTE DRONE'),W/2-140,640,280,56,conf?'#7CFC9A':pl.cor,!own?(!open||!can):inUse);
  txt('Toque nas laterais ou use ← → para trocar de drone',W/2,740,13,'#9fc4ff');
@@ -327,7 +336,7 @@ function drawMissions(){bgScene(.82);head('QUADRO DE MISSÕES');
  X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,140,440,250);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,140,440,250);
  txt('MODO HISTÓRIA',W/2,180,24,'#ffc400');txt('Capítulos com cartões e legendas da história.',W/2,208,14,'#cfe3ff');
  const im=PLIMG[idx];if(im.naturalWidth){const w=84,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,36,232,w,h)}
- txt('Avião: '+p.nome,130,262,16,p.cor,'left');txt('Power '+powerOf(p)+'   •   troque no hangar',130,284,13,'#ffb36b','left');
+ txt('Avião: '+p.nome,130,262,16,p.cor,'left');txt('Power '+totalPower(p)+'   •   troque no hangar',130,284,13,'#ffb36b','left');
  btn('CAPÍTULOS',40,320,190,52,'#ffc400');btn('ARQUIVO',250,320,190,52,'#9fc4ff');
  infCard();lockedCard('MISSÕES DIÁRIAS',490);
  backBtn();drawToast()}

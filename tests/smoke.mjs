@@ -149,7 +149,21 @@ tapAt(44, 340); step(2); tapAt(44, 340); step(2); tapAt(240, 668); step(2); ok(D
 tapAt(436, 340); step(2); tapAt(240, 668); step(2); ok(D.SAVE.selDrone === 'raro', 'escolher o drone raro que já possui')
 tapAt(240, 814); step(2); ok(mode() === 'hangar', 'botão voltar da tela de drones leva ao hangar')
 tapAt(240, 814); step(2); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 9; step(30); ok(D.P.drone && D.P.drone.t === 1, 'na partida o drone usa o sprite do drone escolhido (raro)')
+// ---- drone (parte 3: poder e equilíbrio) ----
+const { dronePower, powerOf } = await import(U(SRC + '/economy.js'))
+const pc = { dmg: 1, cd: 0.13, lives: 3 }
+ok([[.5, .34], [.6, .3], [.75, .26], [1, .22]].map(([d, c]) => dronePower({ dmg: d, cd: c }, pc)).join() === '19,26,38,59', 'poder do drone cresce com a raridade (19, 26, 38, 59 num avião comum)')
+ok(dronePower({ dmg: 1, cd: .22 }, { dmg: 2.2, cd: .1, lives: 5 }) > dronePower({ dmg: 1, cd: .22 }, pc), 'drone rende mais num avião mais forte')
+step(150)
+for (const [i, f, c] of [[0, .5, .34], [1, .6, .3], [2, .75, .26], [3, 1, .22]]) {
+  D.P.drone.t = i; D.P.drone.cd = 0; D.E.length = 0; D.PB.length = 0; D.P.inv = 9; step(2)
+  const b = D.PB.find((x) => Math.abs(x.x - D.P.drone.x) < 25 && x.vx === 0)
+  ok(b && Math.abs(b.d - D.P.pl.dmg * f) < 1e-9 && Math.abs(D.P.drone.cd - c) < 0.03, 'drone ' + i + ': dano ' + f + ' e cadência ' + c + ' s')
+}
 die(); D.SAVE.xp = xp0; D.SAVE.coins = 0
+// ---- chefes 2 a 7: sprites ----
+{ D.E.length = 0; const st = D.S.stage; const hy = []; for (const s of [1, 2, 3, 4, 5, 6, 7, 8]) { D.S.stage = s; const b = D.addE(2, 240, -120); hy.push(Math.round(b.hy)); D.E.length = 0 } D.S.stage = st
+  ok(hy[0] === 165 && hy[1] === 216 && hy.slice(1, 7).every((h) => h > 165 && h < 230) && hy[7] === hy[0], 'cada chefe para numa altura que cabe a sprite (' + hy.join(',') + '); o 8º volta ao chefe 1') }
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }
