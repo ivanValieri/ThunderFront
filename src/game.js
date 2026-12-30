@@ -2,6 +2,10 @@ import pl0 from './assets/planes/comum.png'
 import pl1 from './assets/planes/raro.png'
 import pl2 from './assets/planes/epico.png'
 import pl3 from './assets/planes/lendario.png'
+import dr0 from './assets/drones/comum.png'
+import dr1 from './assets/drones/raro.png'
+import dr2 from './assets/drones/epico.png'
+import dr3 from './assets/drones/lendario.png'
 import boss1 from './assets/bosses/chefe1.png'
 import bg1 from './assets/backgrounds/fase1.jpg'
 import bg2 from './assets/backgrounds/fase2.jpg'
@@ -45,7 +49,7 @@ if(!(SAVE.sel>=0&&SAVE.sel<PLANES.length))SAVE.sel=0;
 function persist(){try{localStorage.setItem('tf_save',JSON.stringify(SAVE))}catch(e){}}
 let bi=SAVE.sel,toast='',toastT=0;
 let playIdx=SAVE.sel;
-const BASE_IMG=ld(baseUrl),FIGHTERS=[fa1,fa2,fa3].map(ld),BOMBERS=[bo1,bo2].map(ld),EXIMG=ld(exUrl);
+const DRONEIMG=[dr0,dr1,dr2,dr3].map(ld),DRONE_LV=7,BASE_IMG=ld(baseUrl),FIGHTERS=[fa1,fa2,fa3].map(ld),BOMBERS=[bo1,bo2].map(ld),EXIMG=ld(exUrl);
 const DROPIMG={coin:ld(dCoin),pile:ld(dPile),repair:ld(dRepair),power:ld(dPower),bomb:ld(dBomb),shield:ld(dShield),chest:ld(dChest),core:ld(dCore)};
 const LVL_IMGS=Object.entries(import.meta.glob('./assets/levels/nivel-*.png',{eager:true,import:'default'})).sort((a,b)=>a[0].localeCompare(b[0])).map(e=>ld(e[1]));
 const DSZ={coin:30,pile:42,repair:38,power:38,bomb:38,shield:38,chest:60,core:38};
@@ -69,7 +73,7 @@ const fm=n=>n.toLocaleString('pt-BR');
 let pendingLv=0,lvShow=1,Q=[],pendingCards=[],RAD=null,RADCD={};
 const errMsg=e=>e&&e.includes('too_fast')?'Aguarde alguns segundos entre as partidas.':e&&e.includes('implausible')?'O servidor recusou esta pontuação.':'Verifique a conexão e tente de novo.';
 addEventListener('tf-cloud',()=>{const i=PLANES.findIndex(p=>p.id===selId());bi=i>=0?i:0});
-function reset(){RAD=null;S={t:0,kills:{caca:0,bomb:0},bosses:0,lost:0,bombsUsed:0,leaks:0,coins:0,flash:0,stage:1,sp:1,sm:6,bt:40,boss:null,tr:{t:2.8,done:true},t0:performance.now(),sync:''};const pl=PLANES[playIdx];P={x:W/2,y:H-110,lives:pl.lives,inv:2,cd:0,level:1,pl,bombs:1,shield:0,energy:50,laser:0,scd:[0,0,0,0]};E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[]}
+function reset(){RAD=null;S={t:0,kills:{caca:0,bomb:0},bosses:0,lost:0,bombsUsed:0,leaks:0,coins:0,flash:0,stage:1,sp:1,sm:6,bt:40,boss:null,tr:{t:2.8,done:true},t0:performance.now(),sync:''};const pl=PLANES[playIdx];P={x:W/2,y:H-110,lives:pl.lives,inv:2,cd:0,level:1,pl,bombs:1,shield:0,energy:50,laser:0,scd:[0,0,0,0]};P.drone=lvlNow()>=DRONE_LV?{x:P.x+52,y:P.y+14,cd:.3,t:playIdx}:null;E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[]}
 function plane(x,y,s,c1,c2,down){X.save();X.translate(x,y);if(down)X.scale(1,-1);X.scale(s,s);
 X.fillStyle=c2;X.beginPath();X.moveTo(0,-14);X.lineTo(22,6);X.lineTo(22,11);X.lineTo(0,5);X.lineTo(-22,11);X.lineTo(-22,6);X.closePath();X.fill();
 X.fillRect(-9,12,18,3);X.fillStyle=c1;X.beginPath();X.ellipse(0,0,5,16,0,0,7);X.fill();
@@ -127,6 +131,7 @@ if(S.mis&&S.mis.tipo=='abates'&&!S.victory&&mode=='play'){const k=S.kills.caca,a
 if(S.mis&&S.mis.tipo=='defesa'&&!S.victory&&mode=='play'){const k=S.kills.bomb,a=S.mis.alvo.bombardeiro;if(k>=a/2&&!S.rh){S.rh=1;radio(S.mis.r.meio)}if(k>=a-1&&!S.rf){S.rf=1;radio(S.mis.r.falta)}if(k>=a)winMission()}
 if(S.inf&&mode=='play')waves(dt);
 if(S.victory){S.vt+=dt;if(S.vt>1.9){S.victory=false;endRun(true);return}}
+if(P.drone){const D=P.drone,tx=P.x<W-80?P.x+52:P.x-52;D.x+=(tx-D.x)*Math.min(1,8*dt);D.y+=(P.y+14+Math.sin(S.t*3)*3-D.y)*Math.min(1,8*dt);D.cd-=dt;if(D.cd<=0&&!(S.tr&&S.tr.t>2)&&mode=='play'){PB.push({x:D.x,y:D.y-14,vx:0,vy:-640,d:P.pl.dmg*.5});D.cd=.34}}
 P.inv-=dt;P.cd-=dt;if(S.tr)P.inv=Math.max(P.inv,.1);if(P.cd<=0&&!(S.tr&&S.tr.t>2)){shoot();P.cd=P.pl.cd}
 S.sp-=dt;if(S.sp<=0&&!S.boss&&!S.tr&&!S.inf&&mt()!='defesa'){S.sp=Math.max(1.3,3-S.stage*.25);const x0=70+Math.random()*(W-140),n=5,ph=Math.random()*6,fv=Math.floor(Math.random()*3);
 for(let i=0;i<n;i++)addE(0,x0+(i-2)*38,-20-Math.abs(i-2)*34,ph,fv)}
@@ -183,6 +188,7 @@ else bomber(e.x,e.y,e.k==2?1.7:.75,e.f>0);
 if(e.k==2){X.fillStyle='#0008';X.fillRect(60,76,W-120,8);X.fillStyle='#ff4a1c';X.fillRect(60,76,(W-120)*e.hp/e.max,8)}}
 X.fillStyle=P.pl.bc;for(const b of PB)X.fillRect(b.x-2,b.y-9,4,16);
 for(const b of EB){X.fillStyle='#ff5a36';X.beginPath();X.arc(b.x,b.y,5,0,7);X.fill();X.fillStyle='#fff';X.beginPath();X.arc(b.x,b.y,2,0,7);X.fill()}
+if(mode!='over'&&P.drone){const im=DRONEIMG[P.drone.t];if(im.naturalWidth){const w=40,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,P.drone.x-w/2,P.drone.y-h/2,w,h)}}
 if(mode!='over'&&(P.inv<=0||Math.floor(S.t*12)%2)){const im=PLIMG[playIdx];if(im.naturalWidth){const w=68,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,P.x-w/2,P.y-h/2,w,h)}}
 if(mode=='play'&&P.laser>0){const a=Math.min(1,P.laser*3),w=22+4*Math.sin(S.t*40);X.globalAlpha=.35*a;X.fillStyle='#4fd8ff';X.fillRect(P.x-w,0,w*2,P.y-20);X.globalAlpha=.9*a;X.fillStyle='#bff4ff';X.fillRect(P.x-w*.45,0,w*.9,P.y-20);X.globalAlpha=a;X.fillStyle='#fff';X.fillRect(P.x-2.5,0,5,P.y-20);X.globalAlpha=1}
 if(mode=='play'&&P.shield>0&&(P.shield>1.5||Math.floor(S.t*10)%2)){X.beginPath();X.arc(P.x,P.y,38,0,7);X.fillStyle='rgba(80,170,255,.18)';X.fill();X.strokeStyle='rgba(140,210,255,.9)';X.lineWidth=2.5;X.stroke()}

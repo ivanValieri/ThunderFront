@@ -10,7 +10,7 @@ g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').rep
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
 const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const tail = '\nglobalThis.__dbg={get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 const L = { window: {}, canvas: {} }
@@ -127,6 +127,16 @@ ok(zs.length === 3, 'formação zigue-zague com 3 caças'); step(120); ok(zs.eve
 D.E.length = 0; D.S.wave = 6; D.S.wq.f = 0; D.S.wq.b = 0; D.S.wq.pair = 0; D.S.wq.boss = 0; D.S.boss = null; D.P.inv = 9; step(3); step(60 * 4)
 step(60 * 2); const el = D.E.filter((e) => e.elite)
 ok(D.S.wave === 7 && el.length === 2 && el.every((e) => e.k === 1 && e.armor > 0.3), 'onda 7 traz dupla de bombardeiros blindados')
+// ---- drone (parte 1: em campo) ----
+const die = () => { D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; D.hurt(); step(3) }
+die(); D.SAVE.xp = 0; toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); step(10)
+ok(D.P.drone === null, 'nível baixo: sem drone')
+const xp0 = D.SAVE.xp; die(); D.SAVE.xp = 1e6; toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 9; step(60)
+ok(D.P.drone && D.P.drone.t === 0, 'nível 7+: drone aparece em campo')
+D.E.length = 0; D.PB.length = 0; D.P.x = 240; step(90); const dx0 = D.P.drone.x; ok(Math.abs(dx0 - 292) < 4, 'drone fica ao lado do avião (' + Math.round(dx0) + ')')
+D.P.x = 460; step(90); ok(D.P.drone.x < 460 && D.P.drone.x <= 410, 'perto da borda direita o drone passa para o lado esquerdo')
+D.P.x = 240; step(60); D.PB.length = 0; step(30); ok(D.PB.some((b) => Math.abs(b.x - D.P.drone.x) < 20 && b.d === D.P.pl.dmg * 0.5), 'drone atira (metade do dano do avião)')
+die(); D.SAVE.xp = xp0
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }
