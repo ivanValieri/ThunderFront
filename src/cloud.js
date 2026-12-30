@@ -65,6 +65,14 @@ export async function claimCloudDaily() {
   return data
 }
 
+// Baú da semana: abre com 5 dias de recompensa diária coletados (segunda a domingo)
+export async function claimCloudWeekly() {
+  const { data, error } = await supabase.rpc('claim_weekly')
+  if (error) { console.error(error); return { error: error.message || 'erro' } }
+  await refresh()
+  return data
+}
+
 // Progresso da história (cartões vistos, capítulos concluídos, freio das 3 partidas)
 export async function saveStory(data) {
   const { error } = await supabase.rpc('save_story', { p_data: data })

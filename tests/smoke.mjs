@@ -9,7 +9,7 @@ let g = fs.readFileSync(SRC + '/game.js', 'utf8'); const gn = names(g)
 g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').replaceAll('import.meta.glob(', '__glob(')
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
-const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
+const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
 const tail = '\nglobalThis.__dbg={TEST,startTest,useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
@@ -260,7 +260,17 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   tapAt(240, 580); step(2); await new Promise((r) => setTimeout(r, 5)); ok(claims === 1, 'depois de coletar, o botão fica bloqueado (sem segunda coleta)')
   tapAt(240, 814); step(2); ok(mode() === 'levelup', 'subiu de nível com o prêmio: mostra a tela de nível ao sair'); tapAt(240, 300); step(3)
   ok(mode() === 'title', 'volta para a base'); step(5); ok(mode() === 'title', 'o quadro não reabre sozinho na mesma sessão')
-  globalThis.__cloud.state.daily.can_claim = true; tapAt(398, 62); step(2); ok(mode() === 'daily', 'botão DIÁRIA da base abre o quadro'); tapAt(240, 814); step(2)
+  globalThis.__cloud.state.daily.can_claim = true; tapAt(398, 62); step(2); ok(mode() === 'daily', 'botão DIÁRIA da base abre o quadro'); 
+  // baú da semana
+  let wk = 0; globalThis.__weeklyImpl = async () => { wk++; const w = globalThis.__cloud.state.weekly; if (w.claimed || w.count < w.need) return { error: 'not_ready' }; w.claimed = true; return { moedas: 1500, xp: 600, level_up: false } }
+  globalThis.__cloud.state.weekly = { count: 3, need: 5, claimed: false, moedas: 1500, xp: 600 }; step(2)
+  tapAt(384, 740); step(2); await new Promise((r) => setTimeout(r, 5)); ok(wk === 0 && mode() === 'daily', 'baú da semana: com 3 de 5 dias o botão está bloqueado')
+  globalThis.__cloud.state.weekly.count = 5; step(2); tapAt(384, 740); step(2); await new Promise((r) => setTimeout(r, 5)); step(2)
+  ok(wk === 1 && globalThis.__cloud.state.weekly.claimed, 'com 5 dias, ABRIR paga o baú da semana')
+  tapAt(384, 740); step(2); await new Promise((r) => setTimeout(r, 5)); ok(wk === 1, 'o baú não abre duas vezes')
+  globalThis.__cloud.state.weekly = null; step(2); ok(mode() === 'daily', 'sem dados da semana a tela continua funcionando')
+  tapAt(240, 814); step(2)
+  globalThis.__weeklyImpl = null
   globalThis.__cloud.user = null; globalThis.__cloud.state = null; globalThis.__claimImpl = null }
 // ---- habilidade: Esquadrão de apoio ----
 { die(); D.SAVE.xp = 0; toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 1e9; step(150); D.S.wq = { f: 0, b: 0, boss: 0, pair: 0 }; D.E.length = 0

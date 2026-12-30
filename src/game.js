@@ -39,7 +39,7 @@ import dXp from './assets/drops/estrela-xp.png'
 import { unlockAudio, syncAudio, playSfx, playVoice, toggleMute, isMuted } from './audio.js'
 import { RADIO, WHO } from './radio.js'
 import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, dronePower, COIN } from './economy.js'
-import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, claimCloudDaily, saveStory as saveCloudStory } from './cloud.js'
+import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, claimCloudDaily, claimCloudWeekly, saveStory as saveCloudStory } from './cloud.js'
 import { CHAPTERS, CARDS, AMBIENT, AMBIENT_A_CADA, CARD_ORDER, MISSIONS } from './story.js'
 const PL_URLS=[pl0,pl1,pl2,pl3],BOSS_URLS=[boss1,boss2,boss3,boss4,boss5,boss6,boss7],BG_URLS=[bg1,bg2,bg3,bg4,bg5,bg6,bg7]
 const C=document.getElementById('c'),X=C.getContext('2d'),W=480,H=854;C.width=W*2;C.height=H*2;
@@ -352,7 +352,10 @@ function head(t){txt(t,W/2,66,30);txt('MOEDAS  '+fm(coinsNow()),W/2,98,18,'#ffd2
 function backBtn(t){btn(t||'← BASE',W/2-80,792,160,44,'#9fc4ff')}
 const dailyInfo=()=>logged()&&cloud.state.daily?cloud.state.daily:null;
 const dailyReady=()=>{const d=dailyInfo();return !!(d&&d.can_claim)};
-let dailyAsked=false,busyDaily=false;
+let dailyAsked=false,busyDaily=false,busyWeekly=false;
+const weekInfo=()=>logged()&&cloud.state.weekly?cloud.state.weekly:null;
+const weekReady=()=>{const w=weekInfo();return !!(w&&!w.claimed&&w.count>=w.need)};
+const WCH=[20,684,440,92],WBT=[318,716,132,48];
 const rwItems=r=>{const o=[];if(r.moedas)o.push({im:r.moedas>=500?'pile':'coin',t:fm(r.moedas)+' moedas',c:'#ffd23f'});if(r.xp)o.push({im:'xp',t:r.xp+' XP',c:'#9fe3ff'});return o};
 const icon=(k,cx,cy,s)=>{const im=DROPIMG[k];if(im&&im.naturalWidth)X.drawImage(im,cx-s/2,cy-s*im.naturalHeight/im.naturalWidth/2,s,s*im.naturalHeight/im.naturalWidth)};
 function drawDaily(){const d=dailyInfo()||{next_day:1,can_claim:false,dias:[]},t=performance.now()/1000;
@@ -368,6 +371,13 @@ function drawDaily(){const d=dailyInfo()||{next_day:1,can_claim:false,dias:[]},t
  btn(can?'COLETAR DIA '+d.next_day:'VOLTE AMANHÃ',W/2-140,556,280,56,'#ffc400',!can||busyDaily);
  txt('Se faltar um dia, a sequência continua de onde parou.',W/2,646,13,'#9fc4ff');
  txt('O novo prêmio libera à meia-noite (horário de Brasília).',W/2,668,12,'#8a99b0');
+ {const w=weekInfo()||{count:0,need:5,claimed:false,moedas:0,xp:0},rd=weekReady(),[x,y,ww,hh]=WCH;
+  X.fillStyle=rd?'rgba(60,44,8,.94)':'rgba(11,29,58,.92)';X.fillRect(x,y,ww,hh);X.strokeStyle=rd?'#ffc400':w.claimed?'#7CFC9A':'#4a5568';X.lineWidth=rd?3+Math.sin(t*4):2;X.strokeRect(x,y,ww,hh);
+  txt('BAÚ DA SEMANA',x+14,y+26,16,rd?'#ffc400':'#fff','left');
+  for(let i=0;i<w.need;i++){X.beginPath();X.arc(x+26+i*34,y+50,11,0,7);X.fillStyle=i<w.count?'#ffc400':'#1b2f52';X.fill();X.strokeStyle='#4a6a9a';X.lineWidth=1.5;X.stroke()}
+  txt(Math.min(w.count,w.need)+'/'+w.need+' dias coletados',x+14,y+80,12,'#9fc4ff','left');
+  if(w.claimed)txt('✓ ABERTO',x+ww-60,y+54,18,'#7CFC9A');else btn('ABRIR',...WBT,'#ffc400',!rd||busyWeekly);
+  if(!w.claimed&&!rd)txt(fm(w.moedas)+' moedas + '+w.xp+' XP',x+ww-70,y+30,12,'#ffd23f')}
  backBtn();drawToast()}
 function startTest(n){playIdx=selIdx();start();S.inf=true;S.test=true;S.bt=1e9;S.wave=0;S.adapt=1;S.cleanW=0;S.hurtW=0;
  if(n){S.stage=n;S.wave=5*n;S.wq={f:0,b:0,boss:0,pair:0};const b=addE(2,W/2,-40);S.boss=b;S.bossT0=S.t;const th=BOSS_PH[n];if(TEST.ph>0&&th.length){const p=Math.min(TEST.ph,th.length);b.hp=b.max*(th[p-1]-.01)}}
@@ -392,6 +402,9 @@ function leaveDaily(){if(Q.length)showNext();else mode='title'}
 async function claimDaily(){if(busyDaily||!dailyReady())return;busyDaily=true;const r=await claimCloudDaily();busyDaily=false;
  if(r&&!r.error){flash('Dia '+r.dia+': '+(r.moedas?'+'+fm(r.moedas)+' moedas ':'')+(r.xp?'+'+r.xp+' XP':''),3400);if(r.level_up)Q.push({t:'lv',lv:r.level_after})}
  else flash(r&&r.error&&r.error.includes('already')?'Você já coletou hoje.':'Não foi possível coletar. Tente de novo.')}
+async function claimWeekly(){if(busyWeekly||!weekReady())return;busyWeekly=true;const r=await claimCloudWeekly();busyWeekly=false;
+ if(r&&!r.error){flash('Baú da semana: +'+fm(r.moedas)+' moedas +'+r.xp+' XP',3600);if(r.level_up)Q.push({t:'lv',lv:r.level_after})}
+ else flash('Não foi possível abrir o baú. Tente de novo.')}
 function openDaily(){if(!logged()){flash('Entre na sua conta para receber a recompensa diária.',3200);return}mode='daily'}
 function dronesBtn(){btn('DRONES',W-112,14,100,34,'#ffc400')}
 function drawToast(){if(performance.now()<toastT){const w=Math.min(W-30,toast.length*9+30);X.fillStyle='rgba(5,14,34,.94)';X.fillRect(W/2-w/2,H-132,w,34);txt(toast,W/2,H-110,15,'#7CFC9A')}}
@@ -563,7 +576,7 @@ function tap(lx,ly){
  if((mode=='hangar'||mode=='shop')&&inR(lx,ly,W-112,14,100,34)){mode='drones';di=droneIdx();dConf=-1;return}
  if(mode=='teste'&&!inR(lx,ly,W/2-80,792,160,44)){testTap(lx,ly);return}
  if(mode=='title'&&TEST.on&&inR(lx,ly,8,8,70,28)){mode='teste';return}
- if(mode=='daily'){if(inR(lx,ly,W/2-140,556,280,56))claimDaily();else if(inR(lx,ly,W/2-80,792,160,44))leaveDaily();return}
+ if(mode=='daily'){if(inR(lx,ly,W/2-140,556,280,56))claimDaily();else if(inR(lx,ly,...WBT))claimWeekly();else if(inR(lx,ly,W/2-80,792,160,44))leaveDaily();return}
  if(mode=='title'&&inR(lx,ly,W-152,48,144,30)){openDaily();return}
  if(mode=='title'){const h=HOT.find(h=>inR(lx,ly,h.x*SX,h.y*SY,h.w*SX,h.h*SY));if(!h)return;
   if(h.ok){mode=h.id;if(h.id=='hangar')bi=Math.max(0,PLANES.findIndex(p=>p.id===selId()))}else flash(h.nome+': em breve!');return}
