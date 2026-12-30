@@ -207,10 +207,10 @@ function starsOf(){if(!S.won||!S.mis)return 0;let n=1;for(const c of S.mis.est)i
 function leak(){const m=S.mis,d=m&&m.def||{atingida:'A VILA FOI ATINGIDA!',lk:['C1-02','C1-03'],fim:'C1-05'};ft(d.atingida,W/2,H-150,'#ff8a7a');S.flash=.18;if(d.lk[S.leaks-1])radio(d.lk[S.leaks-1]);if(m&&S.leaks>=m.vida){S.vilaCaiu=true;endRun(false)}}
 function winMission(){if(S.victory)return;S.victory=true;S.vt=0;S.tr={t:0,done:true};EB=[];if(S.mis&&S.mis.tipo=='chefe')S.bossDur=S.t-(S.bossT0||S.t);radio(S.mis?S.mis.r.vitoria:(S.story==1?'C1-06':'G11'))}
 function endRun(victory){if(mode=='over')return;mode='over';if(!victory)radio(S.vilaCaiu&&S.mis.def&&S.mis.def.fim||'G05');S.won=!!victory;S.ot=0;S.dur=Math.max((performance.now()-S.t0)/1000,S.t);S.xpRun=xpForRun(S.kills.caca,S.kills.bomb,S.bosses);const stg=Math.min(S.stage,S.bosses+1),mid=victory&&S.mid?S.mid:null;S.stars=starsOf();const st=story();
- if(logged()){S.sync='saving';S.res=null;submitRun(S.inf?'infinito':'historia',stg,S.dur,{caca:S.kills.caca,bombardeiro:S.kills.bomb},S.bosses,S.coins,mid).then(r=>{if(r&&!r.error){S.res=r;S.sync='ok';if(r.level_up)pendingLv=r.level_after}else{S.sync='err';S.err=(r&&r.error)||''}})}
+ if(logged()){S.sync='saving';S.res=null;submitRun(S.inf?'infinito':'historia',stg,S.dur,{caca:S.kills.caca,bombardeiro:S.kills.bomb},S.bosses,S.coins,mid,S.inf?S.wave:null).then(r=>{if(r&&!r.error){S.res=r;if(S.inf&&r.new_best)S.newBest=true;S.sync='ok';if(r.level_up)pendingLv=r.level_after}else{S.sync='err';S.err=(r&&r.error)||''}})}
  else{const a=levelFromXp(SAVE.xp);let mr=null;if(mid&&!st.claimed.includes(mid)){const rc=MISSIONS[mid].rec;mr={xp:rc.xp,moedas:rc.moedas,first:true};st.claimed.push(mid)}
   SAVE.xp+=S.xpRun+(mr?mr.xp:0);SAVE.coins+=S.coins+(mr?mr.moedas:0);persist();const b=levelFromXp(SAVE.xp);S.res={xp_earned:S.xpRun,level_before:a,level_after:b,level_up:b>a,coins_earned:S.coins,mission_reward:mr};if(b>a)pendingLv=b}
- if(S.inf&&S.wave>(SAVE.bestWave||0)){SAVE.bestWave=S.wave;persist();S.newBest=true}
+ if(S.inf&&!logged()&&S.wave>(SAVE.bestWave||0)){SAVE.bestWave=S.wave;persist();S.newBest=true}
  st.since=(st.since||0)+1;
  if(victory&&S.mid)st.stars[S.mid]=Math.max(st.stars[S.mid]||0,S.stars);
  if(victory&&S.story&&(!S.mid||S.mis.ultima)){if(!st.done.includes(S.story))st.done.push(S.story);for(const c of CHAPTERS[S.story-1].encerramento)if(!st.seen.includes(c)&&!pendingCards.includes(c))pendingCards.push(c);if(pendingCards.length)st.since=0}
@@ -368,7 +368,8 @@ function waves(dt){if(S.tr)return;if(!S.wave){startWave(1);return}
   else if(q.b>0){addE(1,70+Math.random()*(W-140),-50);q.b--;S.wt=3.2}}
  if(q.f<=0&&q.b<=0&&!q.boss&&!S.boss&&!E.length){ft('ONDA '+S.wave+' COMPLETA',W/2,H/2,'#7CFC9A');PU.push({x:W/2,y:110,t:P.lives<P.pl.lives?'repair':'pile'});S.wbreak=3}}
 function startInfinite(){playIdx=selIdx();start();S.inf=true;S.bt=1e9;S.wave=0}
-function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+(SAVE.bestWave||0),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
+function bestWave(){return logged()&&cloud.state&&cloud.state.best&&cloud.state.best.infinito!=null?cloud.state.best.infinito:(SAVE.bestWave||0)}
+function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+bestWave(),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
 function drawInf(){if(!S.inf||mode!='play')return;const t='ONDA  '+S.wave+(S.wq&&!S.wbreak?'     RESTAM  '+(S.wq.f+S.wq.b+E.length):''),w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066');
  if(S.wave&&S.wt0!=null&&S.t-S.wt0<2.2){X.globalAlpha=Math.min(1,(2.2-(S.t-S.wt0))/.6);txt('ONDA '+S.wave,W/2,H/2-70,44,'#ffe066');if(S.wq&&(S.wq.boss||S.boss))txt('CHEFE!',W/2,H/2-30,26,'#ff8a7a');X.globalAlpha=1}}
 function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}

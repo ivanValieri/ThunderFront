@@ -12,7 +12,7 @@ export async function refresh() {
 }
 
 // Envia o resultado da partida; o servidor valida e credita as moedas
-export async function submitRun(mode, stage, durationSec, kills, bosses, coins, mission) {
+export async function submitRun(mode, stage, durationSec, kills, bosses, coins, mission, wave) {
   const { data, error } = await supabase.rpc('submit_run', {
     p_mode: mode,
     p_stage: stage,
@@ -21,6 +21,7 @@ export async function submitRun(mode, stage, durationSec, kills, bosses, coins, 
     p_bosses: bosses,
     p_coins: Math.floor(coins),
     p_mission: mission || null,
+    p_wave: wave || null,
   })
   if (error) { console.error(error); return { error: error.message || 'erro' } }
   await refresh()
