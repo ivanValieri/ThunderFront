@@ -73,6 +73,17 @@ export async function claimCloudWeekly() {
   return data
 }
 
+// Cristais: fusao 4 por 1 (sorteio no servidor), equipar e retirar da roleta
+const crystalCall = async (fn, args) => {
+  const { data, error } = await supabase.rpc(fn, args)
+  if (error) { console.error(error); return { error: error.message || 'erro' } }
+  await refresh()
+  return data
+}
+export const fuseCloudCrystal = (color, rarity) => crystalCall('fuse_crystals', { p_color: color, p_rarity: rarity })
+export const equipCloudCrystal = (color, rarity) => crystalCall('equip_crystal', { p_color: color, p_rarity: rarity })
+export const unequipCloudCrystal = (color) => crystalCall('unequip_crystal', { p_color: color })
+
 // Progresso da história (cartões vistos, capítulos concluídos, freio das 3 partidas)
 export async function saveStory(data) {
   const { error } = await supabase.rpc('save_story', { p_data: data })

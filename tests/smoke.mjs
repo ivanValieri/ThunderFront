@@ -9,8 +9,8 @@ let g = fs.readFileSync(SRC + '/game.js', 'utf8'); const gn = names(g)
 g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').replaceAll('import.meta.glob(', '__glob(')
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
-const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={TEST,startTest,useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},fuseCloudCrystal=(...a)=>globalThis.__fuseImpl?globalThis.__fuseImpl(...a):Promise.resolve({}),equipCloudCrystal=(...a)=>globalThis.__equipImpl?globalThis.__equipImpl(...a):Promise.resolve({}),unequipCloudCrystal=(...a)=>globalThis.__unequipImpl?globalThis.__unequipImpl(...a):Promise.resolve({}),claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
+const tail = '\nglobalThis.__dbg={TEST,startTest,get crR(){return crR},get crC(){return crC},get dailyAsked(){return dailyAsked},set dailyAsked(v){dailyAsked=v},useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 globalThis.__TESTE = 1
@@ -313,6 +313,24 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   step(60 * 5); ok(!(D.P.slow > 0), 'depois de 5 s o efeito termina'); D.E.length = 0; D.S.boss = null; D.S.stage = 1
   const f3 = D.addE(0, 100, 100); f3.cd = 1e9; f3.vx = 0; const y3 = f3.y; step(60); ok(Math.abs((f3.y - y3) / dN - 1) < 0.05, 'velocidade volta ao normal')
   D.E.length = 0; D.EB.length = 0 }
+// ---- cristais: roleta e fusão ----
+{ die(); toBase(); tapAt(398, 99); step(2); ok(mode() === 'title', 'convidado: botão CRISTAIS só avisa para entrar na conta')
+  const calls = []; const S0 = () => globalThis.__cloud.state.crystals
+  globalThis.__fuseImpl = async (c, r) => { calls.push(['fuse', c, r]); const inv = S0().inv, e = inv.find((i) => i.c === c && i.r === r); if (!e || e.q < 4) return { error: 'not_enough' }; e.q -= 4; const nx = { incomum: 'raro', raro: 'epico', epico: 'lendario' }[r]; inv.push({ c, r: nx, q: 1 }); return { sucesso: true, cor: c, de: r, para: nx, perdeu: 4, falhas: 0 } }
+  globalThis.__equipImpl = async (c, r) => { calls.push(['equip', c, r]); S0().slots[c] = r; return { cor: c, raridade: r, trocou: true } }
+  globalThis.__unequipImpl = async (c) => { calls.push(['unequip', c]); delete S0().slots[c]; return { cor: c } }
+  globalThis.__cloud.user = { id: 'x' }; globalThis.__cloud.state = { xp: 5000, level: 10, coins: 100, selected: 'comum', owned: ['comum'], drones: ['comum'], selected_drone: 'comum', best: {}, story: { claimed: [], seen: [], done: [], since: 0, stars: {} }, daily: { next_day: 1, can_claim: false, dias: [] },
+    crystals: { inv: [{ c: 'vermelho', r: 'incomum', q: 5 }, { c: 'vermelho', r: 'raro', q: 2 }, { c: 'azul', r: 'incomum', q: 1 }], slots: {}, pity: { incomum: 2 }, cfg: null } }
+  D.dailyAsked = true; step(2); tapAt(398, 99); step(2); ok(mode() === 'cristais', 'logado: botão CRISTAIS abre a tela'); step(3)
+  tapAt(70, 480); step(1); tapAt(70 + 110, 480); step(1); tapAt(70 + 220, 480); step(1); tapAt(352, 616); step(2); await new Promise((r) => setTimeout(r, 5)); ok(calls.length === 0, 'fundir sem 4 cristais não chama o servidor (épico, 0 cristais)')
+  tapAt(70, 480); step(1); tapAt(352, 616); step(2); await new Promise((r) => setTimeout(r, 5)); step(2)
+  ok(calls.length === 1 && calls[0].join() === 'fuse,vermelho,incomum', 'FUNDIR 4→1 pede ao servidor a fusão vermelho incomum')
+  ok(S0().inv.find((i) => i.c === 'vermelho' && i.r === 'raro') && D.crR === 1, 'depois da fusão, a seleção vai para a nova raridade')
+  tapAt(127, 616); step(2); await new Promise((r) => setTimeout(r, 5)); step(2); ok(calls[1].join() === 'equip,vermelho,raro' && S0().slots.vermelho === 'raro', 'EQUIPAR coloca o raro vermelho na roleta')
+  tapAt(127, 616); step(2); await new Promise((r) => setTimeout(r, 5)); step(2); ok(calls[2].join() === 'unequip,vermelho' && !S0().slots.vermelho, 'com ele equipado, o botão vira RETIRAR e tira da roleta')
+  tapAt(310, 222); step(1); ok(D.crC === 1, 'tocar num espaço da roleta seleciona a cor (azul)'); tapAt(70 + 330, 480); step(1); tapAt(127, 616); step(2); await new Promise((r) => setTimeout(r, 5)); ok(calls.length === 3, 'equipar cristal que você não tem não chama o servidor')
+  tapAt(240, 814); step(2); ok(mode() === 'title', 'botão BASE volta para a base')
+  globalThis.__fuseImpl = globalThis.__equipImpl = globalThis.__unequipImpl = null; globalThis.__cloud.user = null; globalThis.__cloud.state = null }
 // ---- modo teste (?teste=1) ----
 { die(); D.SAVE.xp = 0; toBase(); ok(D.TEST.on, 'modo teste ligado pela página'); tapAt(40, 20); step(2); ok(mode() === 'teste', 'botão TESTE da base abre o painel')
   tapAt(385, 136); step(1); tapAt(385, 136); step(1); ok(D.TEST.lv === 2, 'botão + sobe o nível simulado'); tapAt(255, 136); step(1); ok(D.TEST.lv === 1, 'botão − desce'); tapAt(20 + 3 * 110 + 50, 190); step(1); ok(D.TEST.lv === 15, 'atalho 15 define o nível simulado')
