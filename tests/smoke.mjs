@@ -273,6 +273,20 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   D.EB.length = 0; step(60 * 9); ok(D.P.squad === null, 'depois de 8 s o esquadrão sai de cena')
   ok(D.skillState(1) !== 'ready' || D.P.energy >= 55, 'estado do botão consistente depois do uso')
   D.P.scd[1] = 0; D.P.energy = 100; D.useSkill(1); ok(D.P.squad && D.P.energy === 45, 'pode chamar de novo quando a recarga termina'); D.P.squad = null }
+// ---- habilidade: Pulso EMP ----
+{ die(); D.SAVE.xp = 0; toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 1e9; step(150); D.S.wq = { f: 0, b: 0, boss: 0, pair: 0 }; D.E.length = 0
+  D.P.energy = 100; ok(D.skillState(2) === 'locked', 'Pulso EMP: bloqueado abaixo do nível 10'); D.useSkill(2); ok(D.P.energy === 100, 'bloqueado: não gasta energia')
+  die(); D.SAVE.xp = 1e6; toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 1e9; step(150); D.S.wq = { f: 0, b: 0, boss: 0, pair: 0 }; D.E.length = 0
+  D.P.cd = 1e9; D.P.x = 240; D.P.y = 700; D.P.energy = 100
+  const ef = D.addE(0, 100, 150), eb = D.addE(1, 380, 120); ef.cd = 1e9; eb.cd = 1e9; D.EB.length = 0; for (let i = 0; i < 20; i++) D.EB.push({ x: 20 * i, y: 300, vx: 0, vy: 50 })
+  D.useSkill(2); ok(D.P.energy === 40 && D.EB.length === 0, 'EMP gasta 60 de energia e apaga todos os tiros inimigos')
+  const y0 = [ef.y, eb.y]; step(120); ok(ef.y === y0[0] && eb.y === y0[1] && ef.stun > 0, 'caças e bombardeiros ficam congelados por 2,5 s')
+  step(60 * 2); ok(ef.y > y0[0] + 5, 'depois de 2,5 s voltam a se mexer')
+  D.E.length = 0; D.S.stage = 2; const bo = D.addE(2, 240, 200); D.S.boss = bo; bo.hy = 200; D.S.beams = [{ x: 100, t: 0, dur: 5, w: 30 }]; D.S.bq = [{ t: 5, fn: () => D.EB.push({ x: 1, y: 1, vx: 0, vy: 0 }) }]
+  bo.dash = { x: 100, t: 0, warn: 1 }; bo.cd = 0; const hp0 = bo.hp; D.P.scd[2] = 0; D.P.energy = 100; D.useSkill(2)
+  ok(D.S.beams.length === 0 && D.S.bq.length === 0 && !bo.dash && bo.cd >= 1.5 && Math.abs(bo.hp - (hp0 - bo.max * 0.02)) < 1e-6, 'em chefe: cancela laser, ataques e investida, atrasa o próximo ataque e causa 2% de dano')
+  ok(!bo.stun, 'chefe não é congelado'); step(30); ok(D.S.emp && D.S.emp.t > 0, 'anel visual do pulso em expansão'); step(60); ok(!D.S.emp, 'anel some depois de 0,6 s')
+  D.E.length = 0; D.S.boss = null; D.S.stage = 1; D.EB.length = 0; D.S.beams = [] }
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }
