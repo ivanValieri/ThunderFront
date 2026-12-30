@@ -10,7 +10,7 @@ g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').rep
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
 const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const tail = '\nglobalThis.__dbg={zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 const L = { window: {}, canvas: {} }
@@ -111,6 +111,22 @@ D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; D.hurt(); step(3)
 ok(mode() === 'over' && D.S.inf && D.S.wave >= 5 && D.SAVE.bestWave === D.S.wave && D.S.newBest === true, 'morreu: onda alcançada guardada como recorde ('+D.S.wave+')')
 toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; step(150); D.hurt(); step(3)
 ok(mode() === 'over' && !D.S.newBest, 'partida pior que o recorde: sem "novo recorde"')
+// ---- modo infinito (parte 4: variedade e dificuldade adaptativa) ----
+ok(D.waveComp(7).pair === 1 && D.waveComp(12).pair === 1 && D.waveComp(6).pair === 0 && D.waveComp(2).pair === 0 && D.waveComp(10).pair === 0, 'dupla de bombardeiros blindados nas ondas 7, 12, 17... (nunca na do chefe)')
+ok(D.zigP(5) === 0 && D.zigP(10) > 0 && D.zigP(60) === 0.4, 'caças zigue-zague só a partir da onda 8, com chance limitada a 40%')
+toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 0; D.P.shield = 0; D.P.lives = 5; step(150)
+ok(D.S.inf && D.S.adapt === 1, 'partida infinita começa com dificuldade normal')
+D.P.inv = 0; D.hurt(); ok(Math.abs(D.S.adapt - 0.85) < 1e-9, 'perdeu uma vida: dificuldade cai 15%'); D.P.inv = 0; D.hurt(); D.P.inv = 0; D.hurt(); D.P.inv = 0; D.hurt()
+ok(D.S.adapt === 0.7, 'a queda para em 70% (piso)')
+const finishWave = () => { D.S.wq.f = 0; D.S.wq.b = 0; D.S.wq.pair = 0; D.S.wq.boss = 0; D.E.length = 0; D.S.boss = null; step(3) }
+D.S.hurtW = 0; D.S.cleanW = 0; finishWave(); step(60 * 4); ok(D.S.adapt === 0.7 && D.S.cleanW === 1, '1 onda sem dano: ainda não sobe')
+D.S.wq.f = 0; D.S.wq.b = 0; D.S.wq.pair = 0; D.S.wq.boss = 0; D.E.length = 0; D.S.boss = null; D.P.inv = 5; step(3); step(60 * 4); finishWave()
+ok(Math.abs(D.S.adapt - 0.8) < 1e-9, '2 ondas sem dano: dificuldade sobe 10% (' + D.S.adapt + ')')
+const nz = D.E.length; D.E.length = 0; D.spawnForm(3, true); const zs = D.E.filter((e) => e.zig)
+ok(zs.length === 3, 'formação zigue-zague com 3 caças'); step(120); ok(zs.every((e) => e.x >= 20 && e.x <= 460), 'zigue-zague fica dentro da tela')
+D.E.length = 0; D.S.wave = 6; D.S.wq.f = 0; D.S.wq.b = 0; D.S.wq.pair = 0; D.S.wq.boss = 0; D.S.boss = null; D.P.inv = 9; step(3); step(60 * 4)
+step(60 * 2); const el = D.E.filter((e) => e.elite)
+ok(D.S.wave === 7 && el.length === 2 && el.every((e) => e.k === 1 && e.armor > 0.3), 'onda 7 traz dupla de bombardeiros blindados')
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }

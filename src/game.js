@@ -86,7 +86,8 @@ function shoot(){const o={1:[[0,0]],2:[[-8,0],[8,0]],3:[[0,0],[-10,-90],[10,90]]
 o.forEach(a=>PB.push({x:P.x+a[0],y:P.y-18,vx:a[1],vy:-640,d:P.pl.dmg}))}
 function addE(k,x,y,ph,v){const d=enemyStats(k);
 const e={k,x,y,v:v??Math.floor(Math.random()*(k==0?3:2)),ph:ph||0,hp:d.hp,max:d.hp,armor:d.armor,r:d.r,vy:d.vy,vx:d.vx,cd:1+Math.random()*2,f:0};E.push(e);return e}
-function aim(e,sp){const a=Math.atan2(P.y-e.y,P.x-e.x);EB.push({x:e.x,y:e.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp})}
+const spdM=()=>S.inf?(1+Math.min(.4,Math.max(0,S.wave-9)*.015))*Math.min(1.15,Math.max(.85,S.adapt||1)):1;
+function aim(e,sp){sp*=spdM();const a=Math.atan2(P.y-e.y,P.x-e.x);EB.push({x:e.x,y:e.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp})}
 function ring(e,n,sp,off){for(let i=0;i<n;i++){const a=off+i*6.283/n;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp})}}
 function explode(e){if(e.k==2){for(let i=0;i<7;i++)EX.push({x:e.x+(Math.random()-.5)*160,y:e.y+(Math.random()-.5)*110,t:-i*.12,s:150+Math.random()*90})}else EX.push({x:e.x,y:e.y,t:0,s:e.k?140:72})}
 function rollDrop(k){const t=DROPS[k];if(!t)return null;let r=Math.random();for(const id in t){r-=t[id];if(r<0)return id}return null}
@@ -113,7 +114,7 @@ function useBomb(){if(mode!='play'||P.bombs<=0||(S.tr&&S.tr.t>2))return;P.bombs-
 function kill(e){boom(e.x,e.y,e.k?14:6);explode(e);if(e.k==0){S.kills.caca++;P.energy=Math.min(100,P.energy+1)}else if(e.k==1){S.kills.bomb++;P.energy=Math.min(100,P.energy+6)}else{S.bosses++;P.energy=Math.min(100,P.energy+15)}
 dropFrom(e);if(e.k==2){S.boss=null;if(S.story)winMission();else{S.tr={t:0,done:false};EB=[]}}
 E.splice(E.indexOf(e),1)}
-function hurt(){if(P.inv>0||P.shield>0)return;boom(P.x,P.y,40,'#9fd8ff');EX.push({x:P.x,y:P.y,t:0,s:96});P.lives--;S.lost++;P.inv=2;P.level=Math.max(1,P.level-1);EB=[];
+function hurt(){if(P.inv>0||P.shield>0)return;boom(P.x,P.y,40,'#9fd8ff');EX.push({x:P.x,y:P.y,t:0,s:96});P.lives--;S.lost++;if(S.inf){S.adapt=Math.max(.7,(S.adapt||1)-.15);S.hurtW=1;S.cleanW=0}P.inv=2;P.level=Math.max(1,P.level-1);EB=[];
 if(P.lives==1)radio('G06');if(P.lives<=0)endRun(false)}
 function update(dt){S.t+=dt;bgY+=60*dt;
 if(S.tr){const T=S.tr;T.t+=dt;if(T.t>=2.8&&!T.done){T.done=true;S.stage++;S.bt=40;E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[];P.x=W/2;P.y=H-110}if(T.t>=4.2)S.tr=null}
@@ -132,9 +133,9 @@ for(let i=0;i<n;i++)addE(0,x0+(i-2)*38,-20-Math.abs(i-2)*34,ph,fv)}
 S.sm-=dt;if(S.sm<=0&&!S.boss&&!S.tr&&!S.inf&&mt()!='abates'){S.sm=mt()=='defesa'?4.2:Math.max(4,8-S.stage);const eb=addE(1,70+Math.random()*(W-140),-50);if(mt()=='defesa')eb.press=1}
 S.bt-=dt;if(S.bt<=0&&!S.boss&&!S.tr&&!S.inf){S.boss=addE(2,W/2,-120);S.bossT0=S.t;radio('G07');S.r8t=S.t+3.6;S.r9=0;S.r10=0}
 for(const e of E.slice()){e.f-=dt;e.cd-=dt;
-if(e.k==0){e.y+=e.vy*dt;e.x+=Math.sin(S.t*2+e.ph)*e.vx*dt;if(e.cd<=0&&e.y>0&&e.y<H*.6){aim(e,170);e.cd=3+Math.random()*3}}
+if(e.k==0){if(e.zig){e.y+=e.vy*1.15*dt;e.x=Math.max(20,Math.min(W-20,e.x+Math.sin(S.t*4.5+e.ph)*e.vx*2.4*dt))}else{e.y+=e.vy*dt;e.x+=Math.sin(S.t*2+e.ph)*e.vx*dt}if(e.cd<=0&&e.y>0&&e.y<H*.6){aim(e,170);e.cd=3+Math.random()*3}}
 else if(e.k==1){if(e.press){e.y+=38*dt;e.x=Math.max(40,Math.min(W-40,e.x+Math.sin(S.t+e.ph)*40*dt))}else if(e.y<150)e.y+=e.vy*dt;else{e.x+=Math.sin(S.t+e.ph)*50*dt;e.y+=12*dt}
-if(e.cd<=0&&e.y>0){for(let i=-1;i<=1;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.25;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*190,vy:Math.sin(a)*190})}e.cd=1.7}}
+if(e.cd<=0&&e.y>0){for(let i=-1;i<=1;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.25;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*190*spdM(),vy:Math.sin(a)*190*spdM()})}e.cd=1.7}}
 else{if(e.y<165)e.y+=e.vy*dt;else{e.x=W/2+Math.sin(S.t*.8)*80;
 if(e.cd<=0){if(Math.random()<.5)ring(e,14,150,S.t);else for(let i=-3;i<=3;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.18;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*220,vy:Math.sin(a)*220})}e.cd=1.2}}}
 if(e.press&&e.y>H+10){S.leaks++;E.splice(E.indexOf(e),1);leak()}else if(e.y>H+90)E.splice(E.indexOf(e),1)}
@@ -357,18 +358,20 @@ function drawCap(){const c=CHAPTERS[capSel-1],st=story();bgScene(.84);head('CAP�
   if(open)btn(got?'REJOGAR':'JOGAR',W-130,y+84,100,44,'#ffc400');else txt('conclua a anterior',W-80,y+112,11,'#6b7a90')});
  backBtn();drawToast()}
 // ===== Modo infinito: ondas sem fim, chefe a cada 5 =====
-function waveComp(n){const c=Math.min(n,30),m=(n>1&&(n-1)%5==0)?.7:1;if(n%5==0)return{f:6,b:0,boss:1};return{f:Math.round((6+1.5*c)*m),b:Math.min(6,Math.floor(c/3)),boss:0}}
-function startWave(n){S.wave=n;S.wq=waveComp(n);S.wt=0;S.wt0=S.t;S.wbreak=0}
-function spawnForm(n){const x0=70+Math.random()*(W-140),ph=Math.random()*6,fv=Math.floor(Math.random()*3);for(let i=0;i<n;i++)addE(0,x0+(i-2)*38,-20-Math.abs(i-2)*34,ph,fv)}
+function waveComp(n){const c=Math.min(n,30),m=(n>1&&(n-1)%5==0)?.7:1;if(n%5==0)return{f:6,b:0,boss:1,pair:0};return{f:Math.round((6+1.5*c)*m),b:Math.min(6,Math.floor(c/3)),boss:0,pair:(n>=7&&n%5==2)?1:0}}
+const zigP=n=>n<8?0:Math.min(.4,.04*(n-6));
+function startWave(n){S.wave=n;S.wq=waveComp(n);S.hurtW=0;if(!S.wq.boss)S.wq.f=Math.max(3,Math.round(S.wq.f*(S.adapt||1)));S.wt=0;S.wt0=S.t;S.wbreak=0}
+function spawnForm(n,zig){const x0=70+Math.random()*(W-140),ph=Math.random()*6,fv=Math.floor(Math.random()*3);for(let i=0;i<n;i++){const e=addE(0,x0+(i-(n-1)/2)*38,-20-Math.abs(i-(n-1)/2)*34,ph+(zig?i*.9:0),fv);if(zig)e.zig=1}}
 function waves(dt){if(S.tr)return;if(!S.wave){startWave(1);return}
  if(S.wbreak>0){S.wbreak-=dt;if(S.wbreak<=0)startWave(S.wave+1);return}
  const q=S.wq;S.wt-=dt;
  if(S.wt<=0){
   if(q.boss&&!S.boss){S.boss=addE(2,W/2,-120);S.bossT0=S.t;radio('G07');S.r8t=S.t+3.6;S.r9=0;S.r10=0;q.boss=0;S.wt=1.5}
-  else if(q.f>0&&(q.b<=0||Math.random()>.25)){const n=Math.min(5,q.f);spawnForm(n);q.f-=n;S.wt=Math.max(1.2,2.6-.03*S.wave)}
+  else if(q.pair&&!S.boss){q.pair=0;for(const x of[W*.3,W*.7]){const e=addE(1,x,-50);e.armor=Math.min(.6,(e.armor||0)+.15);e.elite=1}S.wt=3.5}
+  else if(q.f>0&&(q.b<=0||Math.random()>.25)){const n=Math.min(5,q.f),z=n>=3&&Math.random()<zigP(S.wave);if(z){spawnForm(3,true);q.f-=3}else{spawnForm(n);q.f-=n}S.wt=Math.max(1.2,2.6-.03*S.wave)/(S.adapt||1)}
   else if(q.b>0){addE(1,70+Math.random()*(W-140),-50);q.b--;S.wt=3.2}}
- if(q.f<=0&&q.b<=0&&!q.boss&&!S.boss&&!E.length){ft('ONDA '+S.wave+' COMPLETA',W/2,H/2,'#7CFC9A');PU.push({x:W/2,y:110,t:P.lives<P.pl.lives?'repair':'pile'});S.wbreak=3}}
-function startInfinite(){playIdx=selIdx();start();S.inf=true;S.bt=1e9;S.wave=0}
+ if(q.f<=0&&q.b<=0&&!q.pair&&!q.boss&&!S.boss&&!E.length){if(!S.hurtW){S.cleanW=(S.cleanW||0)+1;if(S.cleanW>=2){S.adapt=Math.min(1.3,(S.adapt||1)+.1);S.cleanW=0}}else S.cleanW=0;ft('ONDA '+S.wave+' COMPLETA',W/2,H/2,'#7CFC9A');PU.push({x:W/2,y:110,t:P.lives<P.pl.lives?'repair':'pile'});S.wbreak=3}}
+function startInfinite(){playIdx=selIdx();start();S.inf=true;S.bt=1e9;S.wave=0;S.adapt=1;S.cleanW=0;S.hurtW=0}
 function bestWave(){return logged()&&cloud.state&&cloud.state.best&&cloud.state.best.infinito!=null?cloud.state.best.infinito:(SAVE.bestWave||0)}
 function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+bestWave(),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
 function drawInf(){if(!S.inf||mode!='play')return;const t='ONDA  '+S.wave+(S.wq&&!S.wbreak?'     RESTAM  '+(S.wq.f+S.wq.b+E.length):''),w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066');
