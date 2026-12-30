@@ -57,6 +57,14 @@ export async function chooseCloudDrone(droneId) {
   return true
 }
 
+// Recompensa diária: o servidor confere a data (horário de Brasília) e paga o prêmio do dia
+export async function claimCloudDaily() {
+  const { data, error } = await supabase.rpc('claim_daily')
+  if (error) { console.error(error); return { error: error.message || 'erro' } }
+  await refresh()
+  return data
+}
+
 // Progresso da história (cartões vistos, capítulos concluídos, freio das 3 partidas)
 export async function saveStory(data) {
   const { error } = await supabase.rpc('save_story', { p_data: data })

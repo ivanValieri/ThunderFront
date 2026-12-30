@@ -38,7 +38,7 @@ import dCore from './assets/drops/nucleo-energia.png'
 import { unlockAudio, syncAudio, playSfx, playVoice, toggleMute, isMuted } from './audio.js'
 import { RADIO, WHO } from './radio.js'
 import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, dronePower, COIN } from './economy.js'
-import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, saveStory as saveCloudStory } from './cloud.js'
+import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, claimCloudDaily, saveStory as saveCloudStory } from './cloud.js'
 import { CHAPTERS, CARDS, AMBIENT, AMBIENT_A_CADA, CARD_ORDER, MISSIONS } from './story.js'
 const PL_URLS=[pl0,pl1,pl2,pl3],BOSS_URLS=[boss1,boss2,boss3,boss4,boss5,boss6,boss7],BG_URLS=[bg1,bg2,bg3,bg4,bg5,bg6,bg7]
 const C=document.getElementById('c'),X=C.getContext('2d'),W=480,H=854;C.width=W*2;C.height=H*2;
@@ -286,7 +286,7 @@ if(r<490){X.fillStyle='#000';X.beginPath();X.rect(0,0,W,H);X.arc(W/2,H/2,Math.ma
 if(T>.2&&T<2)txt(S.story?'MISSÃO CUMPRIDA!':'FASE CONCLUÍDA!',W/2,H/2,34,'#ffe066');
 if(T>=2.8&&T<4.0){X.globalAlpha=T<3.6?1:(4-T)/.4;txt('FASE '+S.stage,W/2,H/2,48,'#fff');X.globalAlpha=1}}}
 function screen(a,b,c){X.fillStyle='#000a';X.fillRect(0,0,W,H);txt(a,W/2,H/2-60,44);txt(b,W/2,H/2-10,20,'#ffe066');txt(c,W/2,H/2+40,15,'#cfe3ff')}
-let last=0;function loop(t){audioTick();if(document.body.dataset.mode!==mode)document.body.dataset.mode=mode;const dt=Math.min(.033,(t-last)/1000||0);last=t;
+let last=0;function loop(t){audioTick();if(mode=='title'&&!dailyAsked&&!CARD&&dailyReady()){dailyAsked=true;mode='daily'}if(document.body.dataset.mode!==mode)document.body.dataset.mode=mode;const dt=Math.min(.033,(t-last)/1000||0);last=t;
 if(mode=='over')S.ot+=dt;if(mode=='play')update(dt);else if(S){bgY+=40*dt}
 if(SCENES.includes(mode))drawScene();else draw();if(mode=='over')drawOver();
 requestAnimationFrame(loop)}
@@ -321,7 +321,7 @@ function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.
   if(r.cap_hit)txt('Teto diário de ganhos atingido: ganhos reduzidos',W/2,yN,13,'#ffb36b');else if(r.level_up)txt('SUBIU DE NÍVEL!',W/2,yN,16,'#7CFC9A')}
  if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')}
 // ===== Área segura (base) e telas internas =====
-const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','missions','levelup','chapters','archive','card','cap'];
+const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','missions','levelup','chapters','archive','card','cap'];
 const HOT=[
  {id:'hangar',nome:'HANGAR',x:260,y:45,w:430,h:375,ok:1,ly:432},
  {id:'shop',nome:'LOJA',x:55,y:820,w:255,h:210,ok:1,ly:1042},
@@ -338,6 +338,28 @@ function chip(t,cx,cy,col){const w=t.length*7.6+20;X.fillStyle='rgba(5,14,34,.88
 function btn(t,x,y,w,h,col,dim){X.fillStyle=dim?'#4a5568':col;X.fillRect(x,y,w,h);txt(t,x+w/2,y+h/2+7,18,dim?'#cbd5e0':'#111')}
 function head(t){txt(t,W/2,66,30);txt('MOEDAS  '+fm(coinsNow()),W/2,98,18,'#ffd23f')}
 function backBtn(t){btn(t||'← BASE',W/2-80,792,160,44,'#9fc4ff')}
+const dailyInfo=()=>logged()&&cloud.state.daily?cloud.state.daily:null;
+const dailyReady=()=>{const d=dailyInfo();return !!(d&&d.can_claim)};
+let dailyAsked=false,busyDaily=false;
+const rwTxt=r=>{const o=[];if(r.moedas)o.push([fm(r.moedas)+' moedas','#ffd23f']);if(r.xp)o.push([r.xp+' XP','#9fe3ff']);return o};
+function drawDaily(){const d=dailyInfo()||{next_day:1,can_claim:false,dias:[]},t=performance.now()/1000;
+ bgScene(.84);head('RECOMPENSA DIÁRIA');
+ const cell=(r,x,y,w,h)=>{const st=r.dia<d.next_day?'done':r.dia==d.next_day?'now':'later',now=st=='now',col=now?'#ffc400':st=='done'?'#7CFC9A':'#4a5568';
+  X.fillStyle=now?'rgba(60,44,8,.94)':'rgba(11,29,58,.92)';X.fillRect(x,y,w,h);X.strokeStyle=col;X.lineWidth=now?3+Math.sin(t*4):2;X.strokeRect(x,y,w,h);
+  txt('DIA '+r.dia,x+w/2,y+26,16,col);rwTxt(r).forEach((l,i)=>txt(l[0],x+w/2,y+58+i*24,r.dia==7?18:14,st=='later'?'#8a99b0':l[1]));
+  if(st=='done')txt('✓',x+w-18,y+22,20,'#7CFC9A');else if(now&&!d.can_claim)txt('AMANHÃ',x+w/2,y+h-12,12,'#ffb36b')};
+ const D=d.dias||[];D.slice(0,6).forEach((r,i)=>cell(r,20+(i%3)*150,126+Math.floor(i/3)*134,140,124));
+ if(D[6])cell(D[6],20,396,440,132);
+ const can=d.can_claim,cur=D.find(r=>r.dia==d.next_day);
+ btn(can?'COLETAR DIA '+d.next_day:'VOLTE AMANHÃ',W/2-140,556,280,56,'#ffc400',!can||busyDaily);
+ txt('Se faltar um dia, a sequência continua de onde parou.',W/2,646,13,'#9fc4ff');
+ txt('O novo prêmio libera à meia-noite (horário de Brasília).',W/2,668,12,'#8a99b0');
+ backBtn();drawToast()}
+function leaveDaily(){if(Q.length)showNext();else mode='title'}
+async function claimDaily(){if(busyDaily||!dailyReady())return;busyDaily=true;const r=await claimCloudDaily();busyDaily=false;
+ if(r&&!r.error){flash('Dia '+r.dia+': '+(r.moedas?'+'+fm(r.moedas)+' moedas ':'')+(r.xp?'+'+r.xp+' XP':''),3400);if(r.level_up)Q.push({t:'lv',lv:r.level_after})}
+ else flash(r&&r.error&&r.error.includes('already')?'Você já coletou hoje.':'Não foi possível coletar. Tente de novo.')}
+function openDaily(){if(!logged()){flash('Entre na sua conta para receber a recompensa diária.',3200);return}mode='daily'}
 function dronesBtn(){btn('DRONES',W-112,14,100,34,'#ffc400')}
 function drawToast(){if(performance.now()<toastT){const w=Math.min(W-30,toast.length*9+30);X.fillStyle='rgba(5,14,34,.94)';X.fillRect(W/2-w/2,H-132,w,34);txt(toast,W/2,H-110,15,'#7CFC9A')}}
 function badge(lv,cx,cy,h){const im=lv<=20?LVL_IMGS[lv-1]:null;if(im&&im.naturalWidth){const w=h*im.naturalWidth/im.naturalHeight;X.drawImage(im,cx-w/2,cy-h/2,w,h)}else{X.beginPath();X.arc(cx,cy,h/2,0,7);X.fillStyle='#0b1d3a';X.fill();X.strokeStyle='#ffc400';X.lineWidth=Math.max(2,h/16);X.stroke();txt(String(lv),cx,cy+h*.13,h*.42,'#ffc400')}}
@@ -353,6 +375,7 @@ function drawBase(){bgScene(0);const t=performance.now()/1000;
   if(h.ok){X.strokeStyle='rgba(255,196,0,'+(.45+.3*Math.sin(t*3))+')';X.lineWidth=3;X.strokeRect(x,y,w,hh)}
   chip(h.nome,x+w/2,h.ly*SY,h.ok?'#ffc400':'#9fb0c8')});
  X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,8,144,28);txt('MOEDAS  '+fm(coinsNow()),W-80,27,14,'#ffd23f');levelPanel(8,48);
+ {const rd=dailyReady();X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,48,144,30);X.strokeStyle=rd?'rgba(255,196,0,'+(.6+.4*Math.sin(t*5))+')':'#4a5568';X.lineWidth=2;X.strokeRect(W-152,48,144,30);txt('DIÁRIA',W-92,68,14,rd?'#ffc400':'#8a99b0');if(rd){X.fillStyle='#ff4a1c';X.beginPath();X.arc(W-24,56,6,0,7);X.fill()}}
  drawToast()}
 function drawHangar(){const p=PLANES[bi],own=ownsId(p.id),inUse=selId()==p.id,t=performance.now()/1000;
  bgScene(.8);head('HANGAR');
@@ -489,7 +512,7 @@ function bestWave(){return logged()&&cloud.state&&cloud.state.best&&cloud.state.
 function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+bestWave(),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
 function drawInf(){if(!S.inf||mode!='play')return;const t='ONDA  '+S.wave+(S.wq&&!S.wbreak?'     RESTAM  '+(S.wq.f+S.wq.b+E.length):''),w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066');
  if(S.wave&&S.wt0!=null&&S.t-S.wt0<2.2){X.globalAlpha=Math.min(1,(2.2-(S.t-S.wt0))/.6);txt('ONDA '+S.wave,W/2,H/2-70,44,'#ffe066');if(S.wq&&(S.wq.boss||S.boss))txt('CHEFE!',W/2,H/2-30,26,'#ff8a7a');X.globalAlpha=1}}
-function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
+function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,daily:drawDaily,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
 function useBi(){const p=PLANES[bi];if(!ownsId(p.id)){mode='shop';return}if(selId()==p.id)return;
  if(logged()){const prev=cloud.state.selected;cloud.state.selected=p.id;chooseCloudPlane(p.id).then(ok=>{if(!ok){cloud.state.selected=prev;flash('Não foi possível trocar de avião.')}})}else{SAVE.sel=bi;persist()}
  playIdx=bi;flash('Avião em uso: '+p.nome)}
@@ -504,6 +527,8 @@ function tap(lx,ly){
  if(mode=='card'){cardTap(lx,ly);return}
  if(mode=='levelup'){showNext();return}
  if((mode=='hangar'||mode=='shop')&&inR(lx,ly,W-112,14,100,34)){mode='drones';di=droneIdx();dConf=-1;return}
+ if(mode=='daily'){if(inR(lx,ly,W/2-140,556,280,56))claimDaily();else if(inR(lx,ly,W/2-80,792,160,44))leaveDaily();return}
+ if(mode=='title'&&inR(lx,ly,W-152,48,144,30)){openDaily();return}
  if(mode=='title'){const h=HOT.find(h=>inR(lx,ly,h.x*SX,h.y*SY,h.w*SX,h.h*SY));if(!h)return;
   if(h.ok){mode=h.id;if(h.id=='hangar')bi=Math.max(0,PLANES.findIndex(p=>p.id===selId()))}else flash(h.nome+': em breve!');return}
  if(inR(lx,ly,W/2-80,792,160,44)){mode=mode=='drones'?'hangar':mode=='cap'?'chapters':(mode=='chapters'||mode=='archive')?'missions':'title';shopConfirm=-1;return}
@@ -519,6 +544,7 @@ function act(k){
  if(mode=='levelup'){if(k=='Enter'||k==' '||k=='Escape')showNext();return}
  if(mode=='cap'){if(k=='Escape')mode='chapters';return}
  if(mode=='chapters'||mode=='archive'){if(k=='Escape')mode='missions';return}
+ if(mode=='daily'){if(k=='Enter'||k==' ')claimDaily();else if(k=='Escape')leaveDaily();return}
  if(mode=='drones'){if(k=='ArrowLeft'){di=(di+DRONES.length-1)%DRONES.length;dConf=-1}else if(k=='ArrowRight'){di=(di+1)%DRONES.length;dConf=-1}else if(k=='Enter'||k==' ')droneAction();else if(k=='Escape')mode='hangar';return}
  if(mode=='hangar'){if(k=='ArrowLeft')bi=(bi+PLANES.length-1)%PLANES.length;else if(k=='ArrowRight')bi=(bi+1)%PLANES.length;else if(k=='Enter'||k==' ')useBi();else if(k=='Escape')mode='title'}
  else if(mode=='missions'){if(k=='Enter'||k==' ')mode='chapters';else if(k=='Escape')mode='title'}

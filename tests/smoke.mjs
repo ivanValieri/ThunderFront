@@ -9,7 +9,7 @@ let g = fs.readFileSync(SRC + '/game.js', 'utf8'); const gn = names(g)
 g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').replaceAll('import.meta.glob(', '__glob(')
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
-const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
+const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
 const tail = '\nglobalThis.__dbg={pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
@@ -247,6 +247,20 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   fb.hp = fb.max * 0.35; step(2); fb.atk = null; let [s2, b2] = seen(1500); ok(fb.ph0 === 2 && s2.has('beam') && s2.has('spiral') && b2 === 1, 'fase 3: soma laser e espiral (' + [...s2] + ')')
   fb.hp = fb.max * 0.2; step(2); fb.atk = null; ok(fb.ph0 === 3, 'abaixo de 25% de vida: fúria'); let [s3, b3] = seen(1800); ok(s3.has('beam') && b3 === 2, 'fúria: dois lasers em sequência')
   D.E.length = 0; D.S.boss = null; D.S.stage = 1; D.EB.length = 0; D.S.beams = [] }
+// ---- recompensa diária (parte 2: tela) ----
+{ die(); toBase(); ok(mode() === 'title', 'convidado: base abre normalmente, sem quadro de recompensa'); tapAt(398, 62); step(2); ok(mode() === 'title', 'convidado: botão DIÁRIA só avisa para entrar na conta')
+  const dias = [{ dia: 1, moedas: 200 }, { dia: 2, xp: 150 }, { dia: 3, moedas: 400 }, { dia: 4, xp: 300 }, { dia: 5, moedas: 700 }, { dia: 6, xp: 500 }, { dia: 7, moedas: 1200, xp: 800 }]
+  let claims = 0
+  globalThis.__claimImpl = async () => { claims++; const d = globalThis.__cloud.state.daily; if (!d.can_claim) return { error: 'already_claimed' }; const r = { dia: d.next_day, moedas: 400, xp: 0, level_up: true, level_after: 11, next_day: d.next_day + 1 }; d.can_claim = false; d.next_day++; return r }
+  globalThis.__cloud.user = { id: 'x' }; globalThis.__cloud.state = { xp: 5000, level: 10, coins: 100, selected: 'comum', owned: ['comum'], drones: ['comum'], selected_drone: 'comum', best: {}, story: { claimed: [], seen: [], done: [], since: 0, stars: {} }, daily: { next_day: 3, can_claim: true, dias } }
+  step(3); ok(mode() === 'daily', 'logado com prêmio disponível: o quadro abre sozinho')
+  tapAt(240, 580); step(2); await new Promise((r) => setTimeout(r, 5)); step(2)
+  ok(claims === 1 && globalThis.__cloud.state.daily.next_day === 4 && !globalThis.__cloud.state.daily.can_claim, 'tocar em COLETAR paga o prêmio e avança o calendário')
+  tapAt(240, 580); step(2); await new Promise((r) => setTimeout(r, 5)); ok(claims === 1, 'depois de coletar, o botão fica bloqueado (sem segunda coleta)')
+  tapAt(240, 814); step(2); ok(mode() === 'levelup', 'subiu de nível com o prêmio: mostra a tela de nível ao sair'); tapAt(240, 300); step(3)
+  ok(mode() === 'title', 'volta para a base'); step(5); ok(mode() === 'title', 'o quadro não reabre sozinho na mesma sessão')
+  globalThis.__cloud.state.daily.can_claim = true; tapAt(398, 62); step(2); ok(mode() === 'daily', 'botão DIÁRIA da base abre o quadro'); tapAt(240, 814); step(2)
+  globalThis.__cloud.user = null; globalThis.__cloud.state = null; globalThis.__claimImpl = null }
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }
