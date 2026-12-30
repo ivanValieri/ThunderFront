@@ -287,6 +287,21 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   ok(D.S.beams.length === 0 && D.S.bq.length === 0 && !bo.dash && bo.cd >= 1.5 && Math.abs(bo.hp - (hp0 - bo.max * 0.02)) < 1e-6, 'em chefe: cancela laser, ataques e investida, atrasa o próximo ataque e causa 2% de dano')
   ok(!bo.stun, 'chefe não é congelado'); step(30); ok(D.S.emp && D.S.emp.t > 0, 'anel visual do pulso em expansão'); step(60); ok(!D.S.emp, 'anel some depois de 0,6 s')
   D.E.length = 0; D.S.boss = null; D.S.stage = 1; D.EB.length = 0; D.S.beams = [] }
+// ---- habilidade: Tempo focado ----
+{ die(); D.SAVE.xp = 0; toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 1e9; step(150); D.S.wq = { f: 0, b: 0, boss: 0, pair: 0 }; D.E.length = 0
+  D.P.energy = 100; ok(D.skillState(3) === 'locked', 'Tempo focado: bloqueado abaixo do nível 15'); D.useSkill(3); ok(D.P.energy === 100 && !(D.P.slow > 0), 'bloqueado: não gasta energia')
+  die(); D.SAVE.xp = 1e6; toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 1e9; step(150); D.S.wq = { f: 0, b: 0, boss: 0, pair: 0 }; D.E.length = 0
+  D.P.cd = 1e9; D.P.x = 240; D.P.y = 700; D.P.energy = 100
+  const f1 = D.addE(0, 100, 100); f1.cd = 1e9; f1.vx = 0; D.EB.length = 0; D.EB.push({ x: 300, y: 100, vx: 0, vy: 100 }); const yb = f1.y; step(60); const dN = f1.y - yb, bN = D.EB[0].y - 100
+  D.E.length = 0; D.EB.length = 0; const f2 = D.addE(0, 100, 100); f2.cd = 1e9; f2.vx = 0; D.EB.push({ x: 300, y: 100, vx: 0, vy: 100 })
+  D.useSkill(3); ok(D.P.energy === 50 && D.P.slow > 4.9 && D.skillState(3) === 'cd', 'Tempo focado: gasta 50 de energia, dura 5 s e o botão entra em recarga')
+  const y2 = f2.y; step(60); const dS = f2.y - y2, bS = D.EB[0].y - 100
+  ok(Math.abs(dS / dN - 0.4) < 0.05 && Math.abs(bS / bN - 0.4) < 0.05, 'inimigos e tiros inimigos a 40% da velocidade (' + (dS / dN).toFixed(2) + ' e ' + (bS / bN).toFixed(2) + ')')
+  D.PB.length = 0; D.PB.push({ x: 50, y: 500, vx: 0, vy: -640, d: 1 }); step(30); ok(Math.abs(D.PB[0].y - (500 - 320)) < 12, 'os tiros do jogador continuam na velocidade normal')
+  D.E.length = 0; D.S.stage = 2; const bo = D.addE(2, 240, 200); D.S.boss = bo; bo.hy = 200; bo.cd = 10; D.EB.length = 0; step(60); ok(Math.abs(bo.cd - 9.6) < 0.05, 'o relógio de ataque do chefe corre a 40%')
+  step(60 * 5); ok(!(D.P.slow > 0), 'depois de 5 s o efeito termina'); D.E.length = 0; D.S.boss = null; D.S.stage = 1
+  const f3 = D.addE(0, 100, 100); f3.cd = 1e9; f3.vx = 0; const y3 = f3.y; step(60); ok(Math.abs((f3.y - y3) / dN - 1) < 0.05, 'velocidade volta ao normal')
+  D.E.length = 0; D.EB.length = 0 }
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }
