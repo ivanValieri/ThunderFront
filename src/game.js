@@ -228,6 +228,7 @@ function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.
  else if(logged()&&S.sync!='ok'){txt('Não foi possível salvar esta partida.',W/2,yX,16,'#ff8a7a');txt(errMsg(S.err),W/2,yX+26,13,'#cfe3ff')}
  else if(r){txt('+'+r.xp_earned+' XP',W/2,yX,26,'#9fe3ff');txt('+'+r.coins_earned+' moedas',W/2,yC,22,'#ffd23f');
   if(M&&S.won){const mr=r.mission_reward;if(mr&&mr.first)txt('Recompensa da missão: +'+mr.xp+' XP · +'+mr.moedas+' moedas',W/2,yR,14,'#7CFC9A');else txt('Recompensa já recebida nesta missão',W/2,yR,12,'#8a99b0')}
+  if(S.inf){const mk=r.marcos||[];if(mk.length){txt('MARCO '+mk.map(m=>'onda '+m.onda).join(' + ')+': +'+mk.reduce((a,m)=>a+m.xp,0)+' XP · +'+mk.reduce((a,m)=>a+m.moedas,0)+' moedas',W/2,yR,13,'#7CFC9A')}else if(r.marcos_hoje&&r.marcos_hoje.length>=3)txt('Marcos de hoje: limite de 3 atingido',W/2,yR,12,'#8a99b0')}
   const pr=levelProgress(xpNow());txt('NÍVEL '+pr.level,W/2,yL,20,'#fff');X.fillStyle='#fff3';X.fillRect(W/2-120,yB-10,240,10);X.fillStyle='#9fe3ff';X.fillRect(W/2-120,yB-10,240*pr.pct,10);
   if(r.cap_hit)txt('Teto diário de ganhos atingido: ganhos reduzidos',W/2,yN,13,'#ffb36b');else if(r.level_up)txt('SUBIU DE NÍVEL!',W/2,yN,16,'#7CFC9A')}
  if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')}

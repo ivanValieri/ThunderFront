@@ -24,6 +24,7 @@ globalThis.innerWidth = 480; globalThis.innerHeight = 854
 globalThis.addEventListener = (t, f) => { (L.window[t] ??= []).push(f) }
 let cb = null; globalThis.requestAnimationFrame = (f) => { cb = f }
 globalThis.__cloud = { user: null, state: null }
+globalThis.__submit = (...a) => globalThis.__submitImpl(...a)
 await import(U(TMP + '/game_t.mjs'))
 
 const ok = (c, m) => { console.log(c ? 'OK   ' : 'FALHA', m); if (!c) process.exitCode = 1 }
@@ -110,4 +111,12 @@ D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; D.hurt(); step(3)
 ok(mode() === 'over' && D.S.inf && D.S.wave >= 5 && D.SAVE.bestWave === D.S.wave && D.S.newBest === true, 'morreu: onda alcançada guardada como recorde ('+D.S.wave+')')
 toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; step(150); D.hurt(); step(3)
 ok(mode() === 'over' && !D.S.newBest, 'partida pior que o recorde: sem "novo recorde"')
+// ---- modo infinito (parte 3: marcos) ----
+let sent = null
+globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }
+globalThis.__cloud.user = { id: 'x' }; globalThis.__cloud.state = { xp: 999, coins: 10, best: { infinito: 3 } }
+toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; step(150); D.hurt(); step(3)
+await new Promise((r) => setTimeout(r, 5)); step(60)
+ok(mode() === 'over' && sent && sent[0] === 'infinito' && D.S.res && D.S.res.marcos.length === 1 && D.S.sync === 'ok' && D.S.newBest === true, 'logado: marcos do servidor chegam na tela de fim sem erro')
+globalThis.__cloud.user = null; globalThis.__cloud.state = null
 process.exit(process.exitCode || 0)
