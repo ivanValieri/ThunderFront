@@ -9,7 +9,7 @@ let g = fs.readFileSync(SRC + '/game.js', 'utf8'); const gn = names(g)
 g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').replaceAll('import.meta.glob(', '__glob(')
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
-const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},saveCloudStory=globalThis.__saveStory||(()=>{});\n"
+const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
 const tail = '\nglobalThis.__dbg={get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
@@ -136,7 +136,20 @@ ok(D.P.drone && D.P.drone.t === 0, 'nível 7+: drone aparece em campo')
 D.E.length = 0; D.PB.length = 0; D.P.x = 240; step(90); const dx0 = D.P.drone.x; ok(Math.abs(dx0 - 292) < 4, 'drone fica ao lado do avião (' + Math.round(dx0) + ')')
 D.P.x = 460; step(90); ok(D.P.drone.x < 460 && D.P.drone.x <= 410, 'perto da borda direita o drone passa para o lado esquerdo')
 D.P.x = 240; step(60); D.PB.length = 0; step(30); ok(D.PB.some((b) => Math.abs(b.x - D.P.drone.x) < 20 && b.d === D.P.pl.dmg * 0.5), 'drone atira (metade do dano do avião)')
-die(); D.SAVE.xp = xp0
+// ---- drone (parte 2: posse e compra) ----
+const toDrones = () => { die(); toBase(); tapAt(240, 120); step(2); tapAt(418, 31); step(2) }
+D.SAVE.xp = 0; D.SAVE.coins = 5000; toDrones(); ok(mode() === 'drones', 'Hangar tem botão DRONES que abre a tela de drones')
+tapAt(436, 340); step(2); tapAt(240, 668); step(2); tapAt(240, 668); step(2)
+ok(!D.SAVE.drones.includes('raro') && D.SAVE.coins === 5000, 'nível baixo: compra do drone recusada')
+D.SAVE.xp = 1e6; tapAt(240, 668); step(2); ok(!D.SAVE.drones.includes('raro'), 'nível 7: primeiro toque só pede confirmação')
+tapAt(240, 668); step(2); ok(D.SAVE.drones.includes('raro') && D.SAVE.coins === 3000 && D.SAVE.selDrone === 'raro', 'segundo toque compra o drone raro (2000) e já o coloca em uso')
+tapAt(240, 668); step(2); ok(D.SAVE.coins === 3000, 'drone já possuído não cobra de novo')
+tapAt(436, 340); step(2); tapAt(240, 668); step(2); tapAt(240, 668); step(2); ok(!D.SAVE.drones.includes('epico') && D.SAVE.coins === 3000, 'sem saldo suficiente: drone épico (10000) não é comprado')
+tapAt(44, 340); step(2); tapAt(44, 340); step(2); tapAt(240, 668); step(2); ok(D.SAVE.selDrone === 'comum', 'voltar ao drone comum (grátis) funciona')
+tapAt(436, 340); step(2); tapAt(240, 668); step(2); ok(D.SAVE.selDrone === 'raro', 'escolher o drone raro que já possui')
+tapAt(240, 814); step(2); ok(mode() === 'hangar', 'botão voltar da tela de drones leva ao hangar')
+tapAt(240, 814); step(2); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 9; step(30); ok(D.P.drone && D.P.drone.t === 1, 'na partida o drone usa o sprite do drone escolhido (raro)')
+die(); D.SAVE.xp = xp0; D.SAVE.coins = 0
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }

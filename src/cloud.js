@@ -43,6 +43,20 @@ export async function buyCloudPlane(planeId) {
   return data
 }
 
+// Drones: compra e escolha validadas pelo servidor
+export async function buyCloudDrone(droneId) {
+  const { data, error } = await supabase.rpc('buy_drone', { p_drone_id: droneId })
+  if (error) { console.error(error); return { error: error.message || 'erro' } }
+  await refresh()
+  return data
+}
+export async function chooseCloudDrone(droneId) {
+  const { error } = await supabase.rpc('select_drone', { p_drone_id: droneId })
+  if (error) { console.error(error); return false }
+  if (cloud.state) cloud.state.selected_drone = droneId
+  return true
+}
+
 // Progresso da história (cartões vistos, capítulos concluídos, freio das 3 partidas)
 export async function saveStory(data) {
   const { error } = await supabase.rpc('save_story', { p_data: data })

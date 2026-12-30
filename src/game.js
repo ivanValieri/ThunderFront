@@ -32,7 +32,7 @@ import dCore from './assets/drops/nucleo-energia.png'
 import { unlockAudio, syncAudio, playSfx, playVoice, toggleMute, isMuted } from './audio.js'
 import { RADIO, WHO } from './radio.js'
 import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, COIN } from './economy.js'
-import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, saveStory as saveCloudStory } from './cloud.js'
+import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, saveStory as saveCloudStory } from './cloud.js'
 import { CHAPTERS, CARDS, AMBIENT, AMBIENT_A_CADA, CARD_ORDER, MISSIONS } from './story.js'
 const PL_URLS=[pl0,pl1,pl2,pl3],BOSS_URLS=[boss1],BG_URLS=[bg1,bg2,bg3,bg4,bg5,bg6,bg7]
 const C=document.getElementById('c'),X=C.getContext('2d'),W=480,H=854;C.width=W*2;C.height=H*2;
@@ -44,8 +44,9 @@ const clouds=Array.from({length:7},()=>({x:Math.random()*W,y:Math.random()*H,s:3
 const ld=s=>{const i=new Image();i.src=s;return i};
 const PLIMG=PL_URLS.map(ld),BOSSIMG=BOSS_URLS.map(ld);
 const PLANES=[{id:'comum',nome:'Comum',cor:'#9aa5b1',bc:'#ffe066',cost:0,lives:3,dmg:1,cd:.13,spd:300},{id:'raro',nome:'Raro',cor:'#3a8dff',bc:'#8fc8ff',cost:3000,lives:3,dmg:1.3,cd:.115,spd:310},{id:'epico',nome:'Épico',cor:'#e0453a',bc:'#ff9a8a',cost:15000,lives:4,dmg:1.7,cd:.105,spd:320},{id:'lendario',nome:'Lendário',cor:'#ffc400',bc:'#7fe6ff',cost:60000,lives:5,dmg:2.2,cd:.09,spd:330}];
-let SAVE={coins:0,xp:0,owned:['comum'],sel:0};try{const s=JSON.parse(localStorage.getItem('tf_save'));if(s&&Array.isArray(s.owned))SAVE=Object.assign(SAVE,s)}catch(e){}
+let SAVE={coins:0,xp:0,owned:['comum'],sel:0,drones:['comum'],selDrone:'comum'};try{const s=JSON.parse(localStorage.getItem('tf_save'));if(s&&Array.isArray(s.owned))SAVE=Object.assign(SAVE,s)}catch(e){}
 if(!(SAVE.sel>=0&&SAVE.sel<PLANES.length))SAVE.sel=0;
+if(!Array.isArray(SAVE.drones)||!SAVE.drones.includes('comum'))SAVE.drones=['comum'];if(typeof SAVE.selDrone!='string'||!SAVE.drones.includes(SAVE.selDrone))SAVE.selDrone='comum';
 function persist(){try{localStorage.setItem('tf_save',JSON.stringify(SAVE))}catch(e){}}
 let bi=SAVE.sel,toast='',toastT=0;
 let playIdx=SAVE.sel;
@@ -65,6 +66,10 @@ const logged=()=>!!(cloud.user&&cloud.state);
 const coinsNow=()=>logged()?cloud.state.coins:SAVE.coins;
 const ownsId=id=>logged()?cloud.state.owned.includes(id):SAVE.owned.includes(id);
 const selId=()=>logged()?cloud.state.selected:PLANES[SAVE.sel].id;
+const DRONES=[{id:'comum',nome:'Comum',cost:0},{id:'raro',nome:'Raro',cost:2000},{id:'epico',nome:'Épico',cost:10000},{id:'lendario',nome:'Lendário',cost:40000}];
+const ownsDrone=id=>id=='comum'||(logged()?(cloud.state.drones||[]).includes(id):SAVE.drones.includes(id));
+const selDroneId=()=>{const id=logged()?(cloud.state.selected_drone||'comum'):SAVE.selDrone;return ownsDrone(id)?id:'comum'};
+const droneIdx=()=>Math.max(0,DRONES.findIndex(d=>d.id===selDroneId()));
 const mt=()=>S&&S.mis?S.mis.tipo:null;
 const xpNow=()=>logged()?cloud.state.xp:SAVE.xp;
 const lvlNow=()=>logged()?cloud.state.level:levelFromXp(SAVE.xp);
@@ -73,7 +78,7 @@ const fm=n=>n.toLocaleString('pt-BR');
 let pendingLv=0,lvShow=1,Q=[],pendingCards=[],RAD=null,RADCD={};
 const errMsg=e=>e&&e.includes('too_fast')?'Aguarde alguns segundos entre as partidas.':e&&e.includes('implausible')?'O servidor recusou esta pontuação.':'Verifique a conexão e tente de novo.';
 addEventListener('tf-cloud',()=>{const i=PLANES.findIndex(p=>p.id===selId());bi=i>=0?i:0});
-function reset(){RAD=null;S={t:0,kills:{caca:0,bomb:0},bosses:0,lost:0,bombsUsed:0,leaks:0,coins:0,flash:0,stage:1,sp:1,sm:6,bt:40,boss:null,tr:{t:2.8,done:true},t0:performance.now(),sync:''};const pl=PLANES[playIdx];P={x:W/2,y:H-110,lives:pl.lives,inv:2,cd:0,level:1,pl,bombs:1,shield:0,energy:50,laser:0,scd:[0,0,0,0]};P.drone=lvlNow()>=DRONE_LV?{x:P.x+52,y:P.y+14,cd:.3,t:playIdx}:null;E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[]}
+function reset(){RAD=null;S={t:0,kills:{caca:0,bomb:0},bosses:0,lost:0,bombsUsed:0,leaks:0,coins:0,flash:0,stage:1,sp:1,sm:6,bt:40,boss:null,tr:{t:2.8,done:true},t0:performance.now(),sync:''};const pl=PLANES[playIdx];P={x:W/2,y:H-110,lives:pl.lives,inv:2,cd:0,level:1,pl,bombs:1,shield:0,energy:50,laser:0,scd:[0,0,0,0]};P.drone=lvlNow()>=DRONE_LV?{x:P.x+52,y:P.y+14,cd:.3,t:droneIdx()}:null;E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[]}
 function plane(x,y,s,c1,c2,down){X.save();X.translate(x,y);if(down)X.scale(1,-1);X.scale(s,s);
 X.fillStyle=c2;X.beginPath();X.moveTo(0,-14);X.lineTo(22,6);X.lineTo(22,11);X.lineTo(0,5);X.lineTo(-22,11);X.lineTo(-22,6);X.closePath();X.fill();
 X.fillRect(-9,12,18,3);X.fillStyle=c1;X.beginPath();X.ellipse(0,0,5,16,0,0,7);X.fill();
@@ -240,7 +245,7 @@ function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.
   if(r.cap_hit)txt('Teto diário de ganhos atingido: ganhos reduzidos',W/2,yN,13,'#ffb36b');else if(r.level_up)txt('SUBIU DE NÍVEL!',W/2,yN,16,'#7CFC9A')}
  if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')}
 // ===== Área segura (base) e telas internas =====
-const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','missions','levelup','chapters','archive','card','cap'];
+const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','missions','levelup','chapters','archive','card','cap'];
 const HOT=[
  {id:'hangar',nome:'HANGAR',x:260,y:45,w:430,h:375,ok:1,ly:432},
  {id:'shop',nome:'LOJA',x:55,y:820,w:255,h:210,ok:1,ly:1042},
@@ -251,12 +256,13 @@ const HOT=[
 let shopConfirm=-1,shopConfirmT=0,busyBuy=false;
 const flash=(t,ms=2200)=>{toast=t;toastT=performance.now()+ms};
 const inR=(lx,ly,x,y,w,h)=>lx>=x&&lx<=x+w&&ly>=y&&ly<=y+h;
-const buyErr=e=>!e?'Erro na compra.':e.includes('insufficient')?'Moedas insuficientes.':e.includes('already')?'Você já possui este avião.':'Não foi possível comprar. Tente de novo.';
+const buyErr=e=>!e?'Erro na compra.':e.includes('insufficient')?'Moedas insuficientes.':e.includes('level_too_low')?'O drone libera no nível 7.':e.includes('already')?'Você já possui este item.':'Não foi possível comprar. Tente de novo.';
 function bgScene(a){const im=BASE_IMG;if(im.complete&&im.naturalWidth)X.drawImage(im,0,0,W,H);else{X.fillStyle='#0b1d3a';X.fillRect(0,0,W,H)}if(a){X.fillStyle='rgba(2,10,30,'+a+')';X.fillRect(0,0,W,H)}}
 function chip(t,cx,cy,col){const w=t.length*7.6+20;X.fillStyle='rgba(5,14,34,.88)';X.fillRect(cx-w/2,cy-12,w,24);X.strokeStyle=col;X.lineWidth=1.5;X.strokeRect(cx-w/2,cy-12,w,24);txt(t,cx,cy+4,12,col)}
 function btn(t,x,y,w,h,col,dim){X.fillStyle=dim?'#4a5568':col;X.fillRect(x,y,w,h);txt(t,x+w/2,y+h/2+7,18,dim?'#cbd5e0':'#111')}
 function head(t){txt(t,W/2,66,30);txt('MOEDAS  '+fm(coinsNow()),W/2,98,18,'#ffd23f')}
-function backBtn(){btn('← BASE',W/2-80,792,160,44,'#9fc4ff')}
+function backBtn(t){btn(t||'← BASE',W/2-80,792,160,44,'#9fc4ff')}
+function dronesBtn(){btn('DRONES',W-112,14,100,34,'#ffc400')}
 function drawToast(){if(performance.now()<toastT){const w=Math.min(W-30,toast.length*9+30);X.fillStyle='rgba(5,14,34,.94)';X.fillRect(W/2-w/2,H-132,w,34);txt(toast,W/2,H-110,15,'#7CFC9A')}}
 function badge(lv,cx,cy,h){const im=lv<=20?LVL_IMGS[lv-1]:null;if(im&&im.naturalWidth){const w=h*im.naturalWidth/im.naturalHeight;X.drawImage(im,cx-w/2,cy-h/2,w,h)}else{X.beginPath();X.arc(cx,cy,h/2,0,7);X.fillStyle='#0b1d3a';X.fill();X.strokeStyle='#ffc400';X.lineWidth=Math.max(2,h/16);X.stroke();txt(String(lv),cx,cy+h*.13,h*.42,'#ffc400')}}
 function levelPanel(x,y){const pr=levelProgress(xpNow());X.fillStyle='rgba(5,14,34,.86)';X.fillRect(x,y,236,58);badge(pr.level,x+44,y+29,48);
@@ -265,7 +271,7 @@ function levelPanel(x,y){const pr=levelProgress(xpNow());X.fillStyle='rgba(5,14,
  txt(pr.need?fm(pr.cur)+' / '+fm(pr.need)+' XP':'NÍVEL MÁXIMO',x+86,y+53,11,'#cfe3ff','left')}
 function drawLevelUp(){bgScene(.86);const t=performance.now()/1000;badge(lvShow,W/2,H/2-60,300*(1+.04*Math.sin(t*3)));
  txt('NÍVEL '+lvShow,W/2,H/2+120,30,'#fff');
- const nota=lvShow==2?'Skill liberada: Laser concentrado':lvShow==5?'Em breve: skill Esquadrão de apoio':lvShow==7?'Em breve: drone auxiliar':lvShow==10?'Em breve: skill Pulso EMP':lvShow==15?'Em breve: skill Tempo focado e clãs':'Continue evoluindo!';txt(nota,W/2,H/2+152,16,'#ffd23f');txt('Toque para continuar',W/2,H/2+200,14,'#9fc4ff')}
+ const nota=lvShow==2?'Skill liberada: Laser concentrado':lvShow==5?'Em breve: skill Esquadrão de apoio':lvShow==7?'Drone liberado! Escolha no Hangar':lvShow==10?'Em breve: skill Pulso EMP':lvShow==15?'Em breve: skill Tempo focado e clãs':'Continue evoluindo!';txt(nota,W/2,H/2+152,16,'#ffd23f');txt('Toque para continuar',W/2,H/2+200,14,'#9fc4ff')}
 function drawBase(){bgScene(0);const t=performance.now()/1000;
  HOT.forEach(h=>{const x=h.x*SX,y=h.y*SY,w=h.w*SX,hh=h.h*SY;
   if(h.ok){X.strokeStyle='rgba(255,196,0,'+(.45+.3*Math.sin(t*3))+')';X.lineWidth=3;X.strokeRect(x,y,w,hh)}
@@ -281,8 +287,8 @@ function drawHangar(){const p=PLANES[bi],own=ownsId(p.id),inUse=selId()==p.id,t=
  [['VIDAS',p.lives/5],['DANO',p.dmg/2.2],['CADÊNCIA',.13/p.cd/1.5]].forEach((r,i)=>{const y=530+i*28;txt(r[0],70,y+9,13,'#cfe3ff','left');X.fillStyle='#fff3';X.fillRect(180,y,230,10);X.fillStyle=p.cor;X.fillRect(180,y,230*Math.min(1,r[1]),10)});
  btn(own?(inUse?'EM USO':'USAR ESTE AVIÃO'):'DISPONÍVEL NA LOJA',W/2-140,640,280,56,p.cor,own&&inUse);
  txt('Toque nas laterais ou use ← → para trocar de avião',W/2,740,13,'#9fc4ff');
- backBtn();drawToast()}
-function drawShop(){bgScene(.82);head('LOJA');
+ dronesBtn();backBtn();drawToast()}
+function drawShop(){bgScene(.82);head('LOJA');dronesBtn();
  PLANES.forEach((p,i)=>{const y=124+i*164,own=ownsId(p.id),can=coinsNow()>=p.cost,conf=shopConfirm==i&&performance.now()<shopConfirmT;
   X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,y,440,152);X.strokeStyle=p.cor;X.lineWidth=2;X.strokeRect(20,y,440,152);
   const im=PLIMG[i];if(im.naturalWidth){const w=104,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,32,y+76-h/2,w,h)}
@@ -291,6 +297,30 @@ function drawShop(){bgScene(.82);head('LOJA');
   txt(own?'Já está no seu hangar':fm(p.cost)+' moedas',150,y+86,15,own?'#7CFC9A':'#ffd23f','left');
   btn(own?'POSSUI':conf?'CONFIRMAR':can?'COMPRAR':'FALTAM '+fm(p.cost-coinsNow()),150,y+98,170,40,conf?'#7CFC9A':p.cor,own||!can)});
  backBtn();drawToast()}
+let di=0,dConf=-1,dConfT=0,busyD=false;
+function drawDrones(){const d=DRONES[di],pl=PLANES[di],own=ownsDrone(d.id),inUse=selDroneId()==d.id,lv=lvlNow(),open=lv>=DRONE_LV,t=performance.now()/1000;
+ bgScene(.8);head('DRONES');
+ const im=DRONEIMG[di];if(im.naturalWidth){const w=190,h=w*im.naturalHeight/im.naturalWidth;X.globalAlpha=own?1:.4;X.drawImage(im,W/2-w/2,330-h/2+Math.sin(t*2.4)*7,w,h);X.globalAlpha=1}
+ if(!own)txt('BLOQUEADO',W/2,340,24,'#fff');
+ txt('◀',44,340,40,'#9fc4ff');txt('▶',W-44,340,40,'#9fc4ff');
+ txt(('DRONE '+d.nome).toUpperCase(),W/2,470,30,pl.cor);txt((di+1)+' / '+DRONES.length+(inUse?'  •  EM USO':''),W/2,494,13,'#cfe3ff');
+ txt('Atira junto com o seu avião, sem poder ser destruído',W/2,524,13,'#cfe3ff');
+ txt(own?(d.cost?'Já está na sua base':'Incluso de graça'):fm(d.cost)+' moedas',W/2,556,18,own?'#7CFC9A':'#ffd23f');
+ if(!open)txt('O drone libera no nível '+DRONE_LV+' (você está no '+lv+')',W/2,590,14,'#ffb36b');
+ const can=coinsNow()>=d.cost,conf=dConf==di&&performance.now()<dConfT;
+ btn(!own?(!open?'NÍVEL '+DRONE_LV:conf?'CONFIRMAR':can?'COMPRAR':'FALTAM '+fm(d.cost-coinsNow())):(inUse?'EM USO':'USAR ESTE DRONE'),W/2-140,640,280,56,conf?'#7CFC9A':pl.cor,!own?(!open||!can):inUse);
+ txt('Toque nas laterais ou use ← → para trocar de drone',W/2,740,13,'#9fc4ff');
+ backBtn('← HANGAR');drawToast()}
+function droneAction(){const d=DRONES[di];if(busyD)return;
+ if(ownsDrone(d.id)){if(selDroneId()==d.id)return;
+  if(logged()){const prev=cloud.state.selected_drone;cloud.state.selected_drone=d.id;chooseCloudDrone(d.id).then(ok=>{if(!ok){cloud.state.selected_drone=prev;flash('Não foi possível trocar de drone.')}})}else{SAVE.selDrone=d.id;persist()}
+  flash('Drone em uso: '+d.nome);return}
+ if(lvlNow()<DRONE_LV){flash('O drone libera no nível '+DRONE_LV+'.');return}
+ if(coinsNow()<d.cost){flash('Moedas insuficientes.');return}
+ if(dConf!=di||performance.now()>dConfT){dConf=di;dConfT=performance.now()+3000;return}
+ dConf=-1;
+ if(logged()){busyD=true;chooseDroneAfter(d)}else{SAVE.coins-=d.cost;SAVE.drones.push(d.id);SAVE.selDrone=d.id;persist();flash('Drone desbloqueado: '+d.nome)}}
+async function chooseDroneAfter(d){const r=await buyCloudDrone(d.id);if(r&&!r.error){await chooseCloudDrone(d.id);if(cloud.state)cloud.state.selected_drone=d.id;flash('Drone desbloqueado: '+d.nome)}else flash(buyErr(r&&r.error));busyD=false}
 function lockedCard(t,y){X.fillStyle='rgba(11,29,58,.7)';X.fillRect(20,y,440,64);X.strokeStyle='#4a5568';X.lineWidth=1.5;X.strokeRect(20,y,440,64);txt(t,40,y+28,18,'#8a99b0','left');txt('EM BREVE',40,y+50,12,'#6b7a90','left')}
 function drawMissions(){bgScene(.82);head('QUADRO DE MISSÕES');
  const idx=Math.max(0,PLANES.findIndex(p=>p.id===selId())),p=PLANES[idx];
@@ -382,7 +412,7 @@ function bestWave(){return logged()&&cloud.state&&cloud.state.best&&cloud.state.
 function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+bestWave(),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
 function drawInf(){if(!S.inf||mode!='play')return;const t='ONDA  '+S.wave+(S.wq&&!S.wbreak?'     RESTAM  '+(S.wq.f+S.wq.b+E.length):''),w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066');
  if(S.wave&&S.wt0!=null&&S.t-S.wt0<2.2){X.globalAlpha=Math.min(1,(2.2-(S.t-S.wt0))/.6);txt('ONDA '+S.wave,W/2,H/2-70,44,'#ffe066');if(S.wq&&(S.wq.boss||S.boss))txt('CHEFE!',W/2,H/2-30,26,'#ff8a7a');X.globalAlpha=1}}
-function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
+function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
 function useBi(){const p=PLANES[bi];if(!ownsId(p.id)){mode='shop';return}if(selId()==p.id)return;
  if(logged()){const prev=cloud.state.selected;cloud.state.selected=p.id;chooseCloudPlane(p.id).then(ok=>{if(!ok){cloud.state.selected=prev;flash('Não foi possível trocar de avião.')}})}else{SAVE.sel=bi;persist()}
  playIdx=bi;flash('Avião em uso: '+p.nome)}
@@ -396,10 +426,12 @@ function tap(lx,ly){
  if(Math.hypot(lx-W/2,ly-24)<24){toggleMute();return}
  if(mode=='card'){cardTap(lx,ly);return}
  if(mode=='levelup'){showNext();return}
+ if((mode=='hangar'||mode=='shop')&&inR(lx,ly,W-112,14,100,34)){mode='drones';di=droneIdx();dConf=-1;return}
  if(mode=='title'){const h=HOT.find(h=>inR(lx,ly,h.x*SX,h.y*SY,h.w*SX,h.h*SY));if(!h)return;
   if(h.ok){mode=h.id;if(h.id=='hangar')bi=Math.max(0,PLANES.findIndex(p=>p.id===selId()))}else flash(h.nome+': em breve!');return}
- if(inR(lx,ly,W/2-80,792,160,44)){mode=mode=='cap'?'chapters':(mode=='chapters'||mode=='archive')?'missions':'title';shopConfirm=-1;return}
+ if(inR(lx,ly,W/2-80,792,160,44)){mode=mode=='drones'?'hangar':mode=='cap'?'chapters':(mode=='chapters'||mode=='archive')?'missions':'title';shopConfirm=-1;return}
  if(mode=='hangar'){if(inR(lx,ly,W/2-140,640,280,56))useBi();else if(ly>180&&ly<600)act(lx<W/2?'ArrowLeft':'ArrowRight')}
+ else if(mode=='drones'){if(inR(lx,ly,W/2-140,640,280,56))droneAction();else if(ly>180&&ly<600)act(lx<W/2?'ArrowLeft':'ArrowRight')}
  else if(mode=='shop'){PLANES.forEach((p,i)=>{if(inR(lx,ly,150,124+i*164+98,170,40))buy(i)})}
  else if(mode=='missions'){if(inR(lx,ly,40,320,190,52))mode='chapters';else if(inR(lx,ly,250,320,190,52))mode='archive';else if(inR(lx,ly,W-130,418,100,48))startInfinite()}
  else if(mode=='cap'){CHAPTERS[capSel-1].missoes.forEach((mid,i)=>{if(misOpen(mid)&&inR(lx,ly,W-130,140+i*168+84,100,44))startMission(mid)})}
@@ -410,6 +442,7 @@ function act(k){
  if(mode=='levelup'){if(k=='Enter'||k==' '||k=='Escape')showNext();return}
  if(mode=='cap'){if(k=='Escape')mode='chapters';return}
  if(mode=='chapters'||mode=='archive'){if(k=='Escape')mode='missions';return}
+ if(mode=='drones'){if(k=='ArrowLeft'){di=(di+DRONES.length-1)%DRONES.length;dConf=-1}else if(k=='ArrowRight'){di=(di+1)%DRONES.length;dConf=-1}else if(k=='Enter'||k==' ')droneAction();else if(k=='Escape')mode='hangar';return}
  if(mode=='hangar'){if(k=='ArrowLeft')bi=(bi+PLANES.length-1)%PLANES.length;else if(k=='ArrowRight')bi=(bi+1)%PLANES.length;else if(k=='Enter'||k==' ')useBi();else if(k=='Escape')mode='title'}
  else if(mode=='missions'){if(k=='Enter'||k==' ')mode='chapters';else if(k=='Escape')mode='title'}
  else if(mode=='shop'){if(k=='Escape'){mode='title';shopConfirm=-1}}
