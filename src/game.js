@@ -142,7 +142,9 @@ function pBurst(e,n,iv,sp,ox){for(let i=0;i<n;i++)bq(i*iv,()=>{if(!E.includes(e)
 function pSpiral(e,n,iv,sp,step,arms=1){const o=S.t;for(let i=0;i<n;i++)bq(i*iv,()=>{if(!E.includes(e))return;for(let j=0;j<arms;j++)bshot(e.x,e.y,o+i*step+j*6.283/arms,sp)})}
 function pWall(e,sp,gapX,gapW,step=30){for(let x=20;x<=W-20;x+=step)if(Math.abs(x-gapX)>gapW/2)EB.push({x,y:e.y+40,vx:0,vy:sp})}
 function pBeam(x,warn,dur,w=34){(S.beams||(S.beams=[])).push({x,t:-warn,dur,w})}
-function bossPhase(e,th){const f=e.hp/e.max;let p=0;for(const t of th)if(f<=t)p++;if(p!=(e.ph0||0)){e.ph0=p;EB=[];S.bq=[];S.beams=[];S.flash=.25;e.cd=1.6;e.dash=null;ft('FASE '+(p+1),W/2,H/2-70,'#ff9a8a')}return p}
+function pRingGap(e,n,sp,gapA,gapW){for(let i=0;i<n;i++){const a=i*6.283/n;let d=Math.atan2(Math.sin(a-gapA),Math.cos(a-gapA));if(Math.abs(d)>gapW/2)bshot(e.x,e.y,a,sp)}}
+function pMissile(e,ox,sp,hm){EB.push({x:e.x+ox,y:e.y+30,vx:0,vy:sp,hm,m:1})}
+function bossPhase(e,th){const f=e.hp/e.max;let p=0;for(const t of th)if(f<=t)p++;if(p!=(e.ph0||0)){e.ph0=p;EB=[];S.bq=[];S.beams=[];S.flash=.25;e.cd=1.6;e.dash=null;ft(p==th.length&&e.lastLabel?e.lastLabel:'FASE '+(p+1),W/2,H/2-70,'#ff9a8a')}return p}
 function bossClassic(e){e.x=W/2+Math.sin(S.t*.8)*80;
  if(e.cd<=0){if(Math.random()<.5)ring(e,14,150,S.t);else for(let i=-3;i<=3;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.18;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*220,vy:Math.sin(a)*220})}e.cd=1.2}}
 // Chefe 2 (Caçador): rajadas miradas dos dois canhões e, na fase 2, investidas avisadas
@@ -151,7 +153,52 @@ function bossHunter(e,dt){const ph=bossPhase(e,[.5]),k=bsc(),sp=Math.min(1.3,k);
  e.x+=(W/2+Math.sin(S.t*.9)*110-e.x)*Math.min(1,2*dt);
  if(ph&&S.t>=(e.dn||0)){e.dn=S.t+6.5/k;e.dash={x:Math.max(70,Math.min(W-70,P.x)),t:0,warn:.9};return}
  if(e.cd<=0){e.alt=!e.alt;if(e.alt)pBurst(e,3+2*ph,.11,230*sp,[-34,34]);else pFan(e,5+2*ph,.9,200*sp,0,30);e.cd=(ph?1.25:1.7)/k}}
-const BOSS_AI=[bossClassic,bossHunter];
+// Chefe 3 (Aranha): espirais giratórias, leques curtos das garras e pulsos em anel
+function bossSpider(e,dt){const ph=bossPhase(e,[.5]),k=bsc(),sp=Math.min(1.3,k);
+ e.x+=(W/2+Math.sin(S.t*.6)*130-e.x)*Math.min(1,1.5*dt);
+ if(e.cd>0)return;
+ e.st=((e.st||0)+1)%3;
+ if(e.st==1){const n=ph?18:14,iv=ph?.08:.09;pSpiral(e,n,iv,140*sp,ph?.5:.45,ph?3:2);e.cd=Math.max(n*iv+.4,(ph?1.9:2.2)/k)}
+ else if(e.st==2){for(const o of[-60,60])pFan(e,ph?5:3,.55,210*sp,o,20);e.cd=(ph?1.4:1.8)/k}
+ else{ring(e,ph?18:12,130*sp,S.t);e.cd=(ph?1.3:1.7)/k}}
+// Chefe 4 (Artilharia): cortinas de tiros com brecha, metralhadora e mísseis lentos que seguem o jogador
+function bossGunship(e,dt){const ph=bossPhase(e,[.5]),k=bsc(),sp=Math.min(1.3,k);
+ e.x+=(W/2+Math.sin(S.t*.5)*90-e.x)*Math.min(1,1.5*dt);
+ if(e.cd>0)return;
+ e.st=((e.st||0)+1)%3;
+ if(e.st==1){const gw=ph?96:112,gx=70+Math.random()*(W-140);pWall(e,150*sp,gx,gw);if(ph)bq(.9,()=>{if(E.includes(e))pWall(e,150*sp,Math.max(70,Math.min(W-70,gx+(Math.random()<.5?-1:1)*110)),gw)});e.cd=2.6/k}
+ else if(e.st==2){pBurst(e,ph?12:8,.08,250*sp,[-40,40]);e.cd=(ph?1.9:2.2)/k}
+ else{const n=ph?4:2;for(let i=0;i<n;i++)bq(i*.45,()=>{if(E.includes(e))for(const o of[-70,70])pMissile(e,o,95,2.2)});e.cd=(ph?3:3.2)/k}}
+// Chefe 5 (Orbital): anéis de tiros com brecha giratória e lasers com aviso (3 fases)
+function bossOrbital(e,dt){const ph=bossPhase(e,[.66,.33]),k=bsc(),sp=Math.min(1.3,k);
+ e.x+=(W/2+Math.sin(S.t*.7)*100-e.x)*Math.min(1,1.5*dt);
+ if(e.cd>0)return;
+ e.st=((e.st||0)+1)%2;
+ if(e.st==1){const rings=3+ph,gw=[.8,.65,.5][ph],a0=Math.random()*6.283,dir=Math.random()<.5?1:-1;
+  for(let i=0;i<rings;i++)bq(i*.5/Math.min(1.3,k),()=>{if(E.includes(e))pRingGap(e,36,125*sp,a0+dir*i*.6,gw)});
+  e.cd=(rings*.5+1.3)/k}
+ else{if(ph==0){pFan(e,5,.7,200*sp,0,20);e.cd=1.6/k}
+  else{const x=Math.max(50,Math.min(W-50,P.x));pBeam(x,.9,.45);if(ph==2)bq(.5,()=>{if(E.includes(e)){const x2=Math.max(50,Math.min(W-50,P.x+(P.x<W/2?170:-170)));pBeam(x2,.9,.45)}});pFan(e,5+ph,.7,200*sp,0,20);e.cd=(ph==2?2.7:2.3)/k}}}
+// Chefe 6 (Torres): três cúpulas atiram em sequência, pulsos em leque e caças de apoio
+function bossTowers(e,dt){const ph=bossPhase(e,[.5]),k=bsc(),sp=Math.min(1.3,k);
+ e.x+=(W/2+Math.sin(S.t*.55)*80-e.x)*Math.min(1,1.5*dt);
+ if(e.cd>0)return;
+ e.st=((e.st||0)+1)%3;
+ if(e.st==1){[-90,0,90].forEach((o,i)=>bq(i*.35,()=>{if(E.includes(e))pBurst(e,ph?6:4,.08,240*sp,[o])}));e.cd=(ph?2.2:2.5)/k}
+ else if(e.st==2){for(const o of[-90,0,90])pFan(e,ph?7:5,.9,190*sp,o,30);e.cd=(ph?1.5:1.9)/k}
+ else{const n=ph?3:2,alive=E.filter(x=>x.k==0).length;for(let i=0;i<n&&alive+i<4;i++)addE(0,60+(i+.5)*(W-120)/n,-20,Math.random()*6);pBurst(e,3,.12,230*sp,[0]);e.cd=(ph?2.2:2.6)/k}}
+// Chefe 7 (final): combina os padrões dos anteriores, tiros em curva e fúria abaixo de 25% de vida
+function pCurve(e,sp){for(let i=0;i<5;i++)bq(i*.12,()=>{if(!E.includes(e))return;for(const s of[-1,1]){const a=1.571-s*.6;EB.push({x:e.x+s*110,y:e.y+20,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,w:s*1,cl:1.6})}})}
+function bossFinal(e,dt){e.lastLabel='FÚRIA!';const ph=bossPhase(e,[.7,.4,.25]),k=bsc()*(ph==3?1.25:1),sp=Math.min(1.35,k);
+ e.x+=(W/2+Math.sin(S.t*.8)*120-e.x)*Math.min(1,1.8*dt);
+ if(e.cd>0)return;
+ const A={curve:()=>{pCurve(e,170*sp);return 1.9},ring:()=>{const a0=Math.random()*6.283,d=Math.random()<.5?1:-1;for(let i=0;i<3;i++)bq(i*.5,()=>{if(E.includes(e))pRingGap(e,36,125*sp,a0+d*i*.6,.6)});return 2.6},
+  wall:()=>{const gx=70+Math.random()*(W-140);pWall(e,150*sp,gx,92);return 2.4},burst:()=>{pBurst(e,6,.09,250*sp,[-34,34]);return 1.7},
+  beam:()=>{pBeam(Math.max(50,Math.min(W-50,P.x)),.9,.45);if(ph==3)bq(.5,()=>{if(E.includes(e))pBeam(Math.max(50,Math.min(W-50,P.x+(P.x<W/2?170:-170))),.9,.45)});return 2.6},
+  spiral:()=>{pSpiral(e,16,.08,140*sp,.5,3);return 2.0}};
+ const L=[['curve','ring'],['curve','ring','wall','burst'],['curve','wall','beam','spiral','ring','burst'],['curve','beam','wall','spiral','ring','burst']][ph];
+ e.st=((e.st||0)+1)%L.length;e.atk=L[e.st];e.cd=A[e.atk]()/k}
+const BOSS_AI=[bossClassic,bossHunter,bossSpider,bossGunship,bossOrbital,bossTowers,bossFinal];
 function update(dt){S.t+=dt;bgY+=60*dt;
 if(S.tr){const T=S.tr;T.t+=dt;if(T.t>=2.8&&!T.done){T.done=true;S.stage++;S.bt=40;S.bq=[];S.beams=[];E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[];P.x=W/2;P.y=H-110}if(T.t>=4.2)S.tr=null}
 const dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
@@ -181,7 +228,7 @@ if(S.bq&&S.bq.length){for(const q of S.bq)q.t-=dt;const due=S.bq.filter(q=>q.t<=
 if(S.beams&&S.beams.length){for(const b of S.beams){b.t+=dt;if(b.t>=0&&b.t<b.dur&&Math.abs(P.x-b.x)<b.w/2+6)hurt()}S.beams=S.beams.filter(b=>b.t<b.dur)}
 for(const b of PB){b.x+=b.vx*dt;b.y+=b.vy*dt}PB=PB.filter(b=>b.y>-20&&b.x>-20&&b.x<W+20);
 for(const b of PB.slice()){for(const e of E){if(Math.hypot(b.x-e.x,b.y-e.y)<e.r+4){e.hp-=Math.max((b.d||1)*.25,(b.d||1)-(e.armor||0));e.f=.06;PB.splice(PB.indexOf(b),1);if(e.hp<=0)kill(e);break}}}
-for(const b of EB){b.x+=b.vx*dt;b.y+=b.vy*dt}EB=EB.filter(b=>b.y>-20&&b.y<H+20&&b.x>-20&&b.x<W+20);
+for(const b of EB){if(b.cl>0){b.cl-=dt;const c=Math.cos(b.w*dt),s=Math.sin(b.w*dt),vx=b.vx*c-b.vy*s;b.vy=b.vx*s+b.vy*c;b.vx=vx}if(b.hm>0){b.hm-=dt;const s=Math.hypot(b.vx,b.vy),a=Math.atan2(b.vy,b.vx);let d=Math.atan2(P.y-b.y,P.x-b.x)-a;d=Math.atan2(Math.sin(d),Math.cos(d));const na=a+Math.max(-1.4*dt,Math.min(1.4*dt,d));b.vx=Math.cos(na)*s;b.vy=Math.sin(na)*s}b.x+=b.vx*dt;b.y+=b.vy*dt}EB=EB.filter(b=>b.y>-20&&b.y<H+20&&b.x>-20&&b.x<W+20);
 for(const b of EB.slice())if(Math.hypot(b.x-P.x,b.y-P.y)<(P.shield>0?34:9)){if(P.shield>0)EB.splice(EB.indexOf(b),1);else{hurt();break}}
 for(const e of E)if(Math.hypot(e.x-P.x,e.y-P.y)<e.r*.8+8){hurt();break}
 for(const p of PU){p.y+=75*dt;if(Math.hypot(p.x-P.x,p.y-P.y)<(p.t=='chest'?36:26)){p.y=H+99;pickup(p)}}
@@ -221,7 +268,7 @@ else bomber(e.x,e.y,e.k==2?1.7:.75,e.f>0);
 if(e.k==2){X.fillStyle='#0008';X.fillRect(60,54,W-120,8);X.fillStyle='#ff4a1c';X.fillRect(60,54,(W-120)*e.hp/e.max,8);if(e.dash&&e.dash.t<e.dash.warn){X.strokeStyle='rgba(255,90,70,'+(.45+.3*Math.sin(S.t*25))+')';X.lineWidth=3;X.setLineDash([10,8]);X.beginPath();X.moveTo(e.dash.x,e.y);X.lineTo(e.dash.x,H);X.stroke();X.setLineDash([])}}}
 for(const b of S.beams||[]){if(b.t<0){X.fillStyle='rgba(255,60,40,'+(.12+.1*Math.sin(S.t*30))+')';X.fillRect(b.x-b.w/2,0,b.w,H);X.strokeStyle='rgba(255,90,70,.7)';X.lineWidth=1.5;X.strokeRect(b.x-b.w/2,0,b.w,H)}else{X.fillStyle='rgba(255,70,40,.65)';X.fillRect(b.x-b.w/2,0,b.w,H);X.fillStyle='rgba(255,235,210,.95)';X.fillRect(b.x-b.w/4,0,b.w/2,H)}}
 X.fillStyle=P.pl.bc;for(const b of PB)X.fillRect(b.x-2,b.y-9,4,16);
-for(const b of EB){X.fillStyle='#ff5a36';X.beginPath();X.arc(b.x,b.y,5,0,7);X.fill();X.fillStyle='#fff';X.beginPath();X.arc(b.x,b.y,2,0,7);X.fill()}
+for(const b of EB){const m=b.m;X.fillStyle=m?'#ffb000':'#ff5a36';X.beginPath();X.arc(b.x,b.y,m?7:5,0,7);X.fill();X.fillStyle=m?'#ff3b1c':'#fff';X.beginPath();X.arc(b.x,b.y,m?3.5:2,0,7);X.fill()}
 if(mode!='over'&&P.drone){const im=DRONEIMG[P.drone.t];if(im.naturalWidth){const w=40,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,P.drone.x-w/2,P.drone.y-h/2,w,h)}}
 if(mode!='over'&&(P.inv<=0||Math.floor(S.t*12)%2)){const im=PLIMG[playIdx];if(im.naturalWidth){const w=68,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,P.x-w/2,P.y-h/2,w,h)}}
 if(mode=='play'&&P.laser>0){const a=Math.min(1,P.laser*3),w=22+4*Math.sin(S.t*40);X.globalAlpha=.35*a;X.fillStyle='#4fd8ff';X.fillRect(P.x-w,0,w*2,P.y-20);X.globalAlpha=.9*a;X.fillStyle='#bff4ff';X.fillRect(P.x-w*.45,0,w*.9,P.y-20);X.globalAlpha=a;X.fillStyle='#fff';X.fillRect(P.x-2.5,0,5,P.y-20);X.globalAlpha=1}

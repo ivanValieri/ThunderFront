@@ -10,7 +10,7 @@ g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').rep
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
 const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const tail = '\nglobalThis.__dbg={pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 const L = { window: {}, canvas: {} }
@@ -176,7 +176,8 @@ D.P.x = 240; D.P.inv = 0; D.P.shield = 0; D.P.lives = 5; D.S.beams = []; D.pBeam
 step(20); ok(D.P.lives === 4, 'laser: depois do aviso tira 1 vida'); D.P.inv = 1e9; step(60); ok(D.S.beams.length === 0, 'o laser some depois de acabar')
 D.P.x = 100; D.P.inv = 1e9; D.E.length = 0; D.S.stage = 2; const hb = D.addE(2, 240, 200); D.S.boss = hb; hb.hy = 200; D.EB.length = 0; step(1)
 ok(D.bsc() > 1, 'dificuldade dos chefes cresce com a fase (x' + D.bsc().toFixed(2) + ')')
-step(150); ok(D.EB.length > 0 && D.S.boss === hb && !hb.dash, 'chefe 2, fase 1: atira rajadas e leques')
+let mxh = 0; for (let i = 0; i < 300; i++) { step(1); mxh = Math.max(mxh, D.EB.length) }
+ok(mxh > 0 && D.S.boss === hb && !hb.dash, 'chefe 2, fase 1: atira rajadas e leques')
 hb.hp = hb.max * 0.4; step(2); ok(hb.ph0 === 1, 'abaixo de 50% de vida o chefe 2 entra na fase 2')
 hb.dn = 0; step(2); ok(hb.dash && hb.dash.warn > 0.5, 'fase 2: investida começa com aviso')
 const ax = hb.dash.x; const x0 = hb.x; step(30); ok(hb.dash && Math.abs(hb.x - x0) < 60, 'durante o aviso o chefe quase não se move'); D.EB.length = 0
@@ -186,6 +187,66 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
 // ---- chefes 2 a 7: sprites ----
 { D.E.length = 0; const st = D.S.stage; const hy = []; for (const s of [1, 2, 3, 4, 5, 6, 7, 8]) { D.S.stage = s; const b = D.addE(2, 240, -120); hy.push(Math.round(b.hy)); D.E.length = 0 } D.S.stage = st
   ok(hy[0] === 165 && hy[1] === 216 && hy.slice(1, 7).every((h) => h > 165 && h < 230) && hy[7] === hy[0], 'cada chefe para numa altura que cabe a sprite (' + hy.join(',') + '); o 8º volta ao chefe 1') }
+// ---- chefe 3 (Aranha) ----
+{ D.E.length = 0; D.EB.length = 0; D.P.x = 100; D.P.inv = 1e9; D.S.stage = 3; const sb = D.addE(2, 240, 200); D.S.boss = sb; sb.hy = 200
+  let mx0 = 0; for (let i = 0; i < 480; i++) { step(1); mx0 = Math.max(mx0, D.EB.length) }
+  ok(mx0 > 15 && D.S.boss === sb && !sb.dash, 'chefe 3, fase 1: solta espirais, leques e anéis (pico de ' + mx0 + ' tiros na tela)')
+  sb.hp = sb.max * 0.4; step(2); ok(sb.ph0 === 1, 'abaixo de 50% de vida a Aranha entra na fase 2')
+  let mx1 = 0; for (let i = 0; i < 480; i++) { step(1); mx1 = Math.max(mx1, D.EB.length) }
+  ok(mx1 > mx0, 'fase 2 é mais densa que a fase 1 (' + mx1 + ' contra ' + mx0 + ')')
+  ok(sb.x > 100 && sb.x < 380, 'a Aranha balança de um lado para o outro sem sair da tela')
+  D.E.length = 0; D.S.boss = null; D.S.stage = 1; D.EB.length = 0 }
+// ---- chefe 4 (Artilharia) ----
+{ D.E.length = 0; D.EB.length = 0; D.P.x = 100; D.P.y = 700; D.P.inv = 1e9; D.S.stage = 4; const gb = D.addE(2, 240, 200); D.S.boss = gb; gb.hy = 200
+  let gap = 0, miss = 0, st4 = 0
+  for (let i = 0; i < 900; i++) { step(1); const row = D.EB.filter((b) => b.vx === 0 && !b.m && Math.abs(b.vy - 150 * Math.min(1.3, D.bsc())) < 1).map((b) => b.x).sort((a, b) => a - b)
+    if (row.length > 8 && !st4) { st4 = 1; let g = 0, prev = 0; for (const x of [...row, 480]) { g = Math.max(g, x - prev); prev = x } gap = g }
+    miss = Math.max(miss, D.EB.filter((b) => b.m).length) }
+  ok(st4 && gap >= 100, 'chefe 4: a cortina de tiros deixa uma brecha larga (' + Math.round(gap) + ' px)')
+  ok(miss >= 4, 'chefe 4: lança mísseis dos dois lados (' + miss + ' ao mesmo tempo)')
+  D.EB.length = 0; D.E.length = 0; const dm4 = D.addE(0, 100, 100); dm4.cd = 1e9; D.P.x = 400; D.P.y = 500; D.pMissile(dm4, 0, 95, 2.2); step(60)
+  const ms = D.EB.find((b) => b.m); ok(ms && ms.vx > 20, 'míssil faz curva em direção ao jogador (vx=' + (ms && Math.round(ms.vx)) + ')')
+  step(200); const ms2 = D.EB.find((b) => b.m); ok(!ms2 || ms2.hm <= 0, 'míssil perde o rastreio depois de 2,2 s')
+  D.E.length = 0; D.S.boss = gb; D.E.push(gb); gb.hp = gb.max * 0.4; step(2); ok(gb.ph0 === 1, 'abaixo de 50% de vida a Artilharia entra na fase 2')
+  D.E.length = 0; D.S.boss = null; D.S.stage = 1; D.EB.length = 0 }
+// ---- chefe 5 (Orbital) ----
+{ D.E.length = 0; D.EB.length = 0; D.S.beams = []; D.P.x = 100; D.P.y = 700; D.P.inv = 1e9; D.S.stage = 5
+  const dm5 = D.addE(0, 240, 200); dm5.cd = 1e9; D.EB.length = 0; D.pRingGap(dm5, 36, 100, 0, 0.8)
+  ok(D.EB.length >= 28 && D.EB.length <= 32 && D.EB.every((b) => Math.abs(Math.atan2(b.vy, b.vx)) > 0.39), 'anel de 36 tiros com brecha de 0,8 rad: ' + D.EB.length + ' tiros e nenhum dentro da brecha')
+  D.E.length = 0; D.EB.length = 0; const ob = D.addE(2, 240, 200); D.S.boss = ob; ob.hy = 200
+  let beams1 = 0, dbl = 0; for (let i = 0; i < 700; i++) { step(1); beams1 = Math.max(beams1, D.S.beams.length) }
+  ok(!ob.ph0 && beams1 === 0, 'chefe 5, fase 1: só anéis com brecha e leques, sem laser')
+  ob.hp = ob.max * 0.6; step(2); ok(ob.ph0 === 1, 'abaixo de 66% de vida: fase 2')
+  for (let i = 0; i < 900; i++) { step(1); beams1 = Math.max(beams1, D.S.beams.length) }
+  ok(beams1 === 1, 'fase 2: um laser por vez, com aviso')
+  ob.hp = ob.max * 0.3; step(2); ok(ob.ph0 === 2, 'abaixo de 33% de vida: fase 3')
+  for (let i = 0; i < 1200; i++) { step(1); dbl = Math.max(dbl, D.S.beams.length) }
+  ok(dbl === 2, 'fase 3: dois lasers em sequência (um perto do jogador, outro do lado oposto)')
+  const wb = D.S.beams.concat(); ok(wb.every((b) => b.x >= 50 && b.x <= 430), 'lasers sempre dentro da tela')
+  D.E.length = 0; D.S.boss = null; D.S.stage = 1; D.EB.length = 0; D.S.beams = [] }
+// ---- chefe 6 (Torres) ----
+{ D.E.length = 0; D.EB.length = 0; D.S.beams = []; D.P.x = 240; D.P.y = 760; D.P.inv = 1e9; D.P.pl = Object.assign({}, D.P.pl, { cd: 1e9 }); D.P.cd = 1e9; D.S.stage = 6
+  const tb = D.addE(2, 240, 200); D.S.boss = tb; tb.hy = 200
+  let f0 = 0, srcs = new Set(), mx = 0
+  for (let i = 0; i < 900; i++) { step(1); f0 = Math.max(f0, D.E.filter((x) => x.k === 0).length); mx = Math.max(mx, D.EB.length) }
+  ok(f0 >= 2 && f0 <= 4, 'chefe 6, fase 1: chama 2 caças de apoio por vez, no máximo 4 na tela (' + f0 + ')')
+  tb.hp = tb.max * 0.4; step(2); ok(tb.ph0 === 1, 'abaixo de 50% de vida as Torres entram na fase 2')
+  D.E.length = 0; D.E.push(tb); let f1 = 0, mx1 = 0
+  for (let i = 0; i < 900; i++) { step(1); f1 = Math.max(f1, D.E.filter((x) => x.k === 0).length); mx1 = Math.max(mx1, D.EB.length) }
+  ok(f1 >= 3 && f1 <= 4, 'fase 2: chama 3 caças de apoio por vez (' + f1 + ')')
+  ok(mx1 > mx, 'fase 2 é mais densa (' + mx1 + ' contra ' + mx + ' tiros)')
+  D.E.length = 0; D.S.boss = null; D.S.stage = 1; D.EB.length = 0 }
+// ---- chefe 7 (final) ----
+{ D.E.length = 0; D.EB.length = 0; D.S.beams = []; D.P.x = 240; D.P.y = 760; D.P.inv = 1e9; D.S.stage = 7
+  D.EB.push({ x: 100, y: 100, vx: 100, vy: 0, w: 1, cl: 1 }); step(30); const cb = D.EB[0]
+  ok(cb && cb.vy > 20 && cb.vx < 100, 'tiro em curva: a direção gira com o tempo'); step(120); const a1 = Math.atan2(cb.vy, cb.vx); step(20); ok(Math.abs(Math.atan2(cb.vy, cb.vx) - a1) < 1e-6, 'e depois de 1,6 s segue reto')
+  D.EB.length = 0; const fb = D.addE(2, 240, 200); D.S.boss = fb; fb.hy = 200
+  const seen = (n) => { const s = new Set(); let bm = 0; for (let i = 0; i < n; i++) { step(1); if (fb.atk) s.add(fb.atk); bm = Math.max(bm, D.S.beams.length) } return [s, bm] }
+  let [s0] = seen(700); ok(!fb.ph0 && s0.has('curve') && s0.has('ring') && !s0.has('wall') && !s0.has('beam'), 'chefe 7, fase 1: tiros em curva e anéis com brecha (' + [...s0] + ')')
+  fb.hp = fb.max * 0.6; step(2); fb.atk = null; let [s1] = seen(1200); ok(fb.ph0 === 1 && s1.has('wall') && s1.has('burst') && !s1.has('beam'), 'fase 2: soma cortinas e rajadas (' + [...s1] + ')')
+  fb.hp = fb.max * 0.35; step(2); fb.atk = null; let [s2, b2] = seen(1500); ok(fb.ph0 === 2 && s2.has('beam') && s2.has('spiral') && b2 === 1, 'fase 3: soma laser e espiral (' + [...s2] + ')')
+  fb.hp = fb.max * 0.2; step(2); fb.atk = null; ok(fb.ph0 === 3, 'abaixo de 25% de vida: fúria'); let [s3, b3] = seen(1800); ok(s3.has('beam') && b3 === 2, 'fúria: dois lasers em sequência')
+  D.E.length = 0; D.S.boss = null; D.S.stage = 1; D.EB.length = 0; D.S.beams = [] }
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }
