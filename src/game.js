@@ -35,6 +35,7 @@ import dBomb from './assets/drops/bomba.png'
 import dShield from './assets/drops/escudo.png'
 import dChest from './assets/drops/bau-suprimentos.png'
 import dCore from './assets/drops/nucleo-energia.png'
+import dXp from './assets/drops/estrela-xp.png'
 import { unlockAudio, syncAudio, playSfx, playVoice, toggleMute, isMuted } from './audio.js'
 import { RADIO, WHO } from './radio.js'
 import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, dronePower, COIN } from './economy.js'
@@ -58,7 +59,7 @@ function persist(){try{localStorage.setItem('tf_save',JSON.stringify(SAVE))}catc
 let bi=SAVE.sel,toast='',toastT=0;
 let playIdx=SAVE.sel;
 const DRONEIMG=[dr0,dr1,dr2,dr3].map(ld),DRONE_LV=7,BASE_IMG=ld(baseUrl),FIGHTERS=[fa1,fa2,fa3].map(ld),BOMBERS=[bo1,bo2].map(ld),EXIMG=ld(exUrl);
-const DROPIMG={coin:ld(dCoin),pile:ld(dPile),repair:ld(dRepair),power:ld(dPower),bomb:ld(dBomb),shield:ld(dShield),chest:ld(dChest),core:ld(dCore)};
+const DROPIMG={xp:ld(dXp),coin:ld(dCoin),pile:ld(dPile),repair:ld(dRepair),power:ld(dPower),bomb:ld(dBomb),shield:ld(dShield),chest:ld(dChest),core:ld(dCore)};
 const LVL_IMGS=Object.entries(import.meta.glob('./assets/levels/nivel-*.png',{eager:true,import:'default'})).sort((a,b)=>a[0].localeCompare(b[0])).map(e=>ld(e[1]));
 const DSZ={coin:30,pile:42,repair:38,power:38,bomb:38,shield:38,chest:60,core:38};
 const CMD={bomb:{x:W-100,y:H-48,r:31},R:70,sr:22};
@@ -341,12 +342,14 @@ function backBtn(t){btn(t||'← BASE',W/2-80,792,160,44,'#9fc4ff')}
 const dailyInfo=()=>logged()&&cloud.state.daily?cloud.state.daily:null;
 const dailyReady=()=>{const d=dailyInfo();return !!(d&&d.can_claim)};
 let dailyAsked=false,busyDaily=false;
-const rwTxt=r=>{const o=[];if(r.moedas)o.push([fm(r.moedas)+' moedas','#ffd23f']);if(r.xp)o.push([r.xp+' XP','#9fe3ff']);return o};
+const rwItems=r=>{const o=[];if(r.moedas)o.push({im:r.moedas>=500?'pile':'coin',t:fm(r.moedas)+' moedas',c:'#ffd23f'});if(r.xp)o.push({im:'xp',t:r.xp+' XP',c:'#9fe3ff'});return o};
+const icon=(k,cx,cy,s)=>{const im=DROPIMG[k];if(im&&im.naturalWidth)X.drawImage(im,cx-s/2,cy-s*im.naturalHeight/im.naturalWidth/2,s,s*im.naturalHeight/im.naturalWidth)};
 function drawDaily(){const d=dailyInfo()||{next_day:1,can_claim:false,dias:[]},t=performance.now()/1000;
  bgScene(.84);head('RECOMPENSA DIÁRIA');
  const cell=(r,x,y,w,h)=>{const st=r.dia<d.next_day?'done':r.dia==d.next_day?'now':'later',now=st=='now',col=now?'#ffc400':st=='done'?'#7CFC9A':'#4a5568';
   X.fillStyle=now?'rgba(60,44,8,.94)':'rgba(11,29,58,.92)';X.fillRect(x,y,w,h);X.strokeStyle=col;X.lineWidth=now?3+Math.sin(t*4):2;X.strokeRect(x,y,w,h);
-  txt('DIA '+r.dia,x+w/2,y+26,16,col);rwTxt(r).forEach((l,i)=>txt(l[0],x+w/2,y+58+i*24,r.dia==7?18:14,st=='later'?'#8a99b0':l[1]));
+  txt('DIA '+r.dia,x+w/2,y+26,16,col);const its=rwItems(r),big=r.dia==7,sz=big?64:46,cw=w/its.length;
+  X.globalAlpha=st=='later'?.5:1;its.forEach((l,i)=>{const cx=x+cw*(i+.5),bob=now&&d.can_claim?Math.sin(t*4+i)*3:0;icon(l.im,cx,y+(big?72:66)+bob,sz);txt(l.t,cx,y+h-(big?18:16),big?17:13,st=='later'?'#b8c4d6':l.c)});X.globalAlpha=1;
   if(st=='done')txt('✓',x+w-18,y+22,20,'#7CFC9A');else if(now&&!d.can_claim)txt('AMANHÃ',x+w/2,y+h-12,12,'#ffb36b')};
  const D=d.dias||[];D.slice(0,6).forEach((r,i)=>cell(r,20+(i%3)*150,126+Math.floor(i/3)*134,140,124));
  if(D[6])cell(D[6],20,396,440,132);
