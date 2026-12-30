@@ -10,7 +10,7 @@ g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').rep
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
 const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const tail = '\nglobalThis.__dbg={pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 const L = { window: {}, canvas: {} }
@@ -161,6 +161,28 @@ for (const [i, f, c] of [[0, .5, .34], [1, .6, .3], [2, .75, .26], [3, 1, .22]])
   ok(b && Math.abs(b.d - D.P.pl.dmg * f) < 1e-9 && Math.abs(D.P.drone.cd - c) < 0.03, 'drone ' + i + ': dano ' + f + ' e cadência ' + c + ' s')
 }
 die(); D.SAVE.xp = xp0; D.SAVE.coins = 0
+// ---- chefes: biblioteca de padrões, fases e chefe 2 ----
+die(); toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 1e9; D.P.lives = 5; step(150)
+D.S.wq = { f: 0, b: 0, boss: 0, pair: 0 }; D.E.length = 0
+const dummy = (x = 300, y = 200) => { const e = D.addE(0, x, y); e.hp = e.max = 1e9; e.cd = 1e9; e.vy = 0; e.vx = 0; return e }
+let dm = dummy(); D.EB.length = 0; D.pWall(dm, 200, 240, 100)
+ok(D.EB.length === 11 && D.EB.every((b) => Math.abs(b.x - 240) > 50), 'cortina de tiros tem uma brecha de 100 px onde o jogador passa')
+D.EB.length = 0; D.pSpiral(dm, 4, 0.1, 150, 0.5, 2); step(1); const n0 = D.EB.length; step(40)
+ok(n0 === 2 && D.EB.length === 8, 'espiral com 2 braços solta 2 tiros a cada 0,1 s (' + D.EB.length + ' em 0,7 s)')
+D.EB.length = 0; D.P.x = 100; D.P.y = 700; D.pBurst(dm, 3, 0.1, 200, [-30, 30]); step(1)
+ok(D.EB.length === 2 && D.EB.every((b) => b.vx < 0 && b.vy > 0), 'rajada mirada: 2 canhões atiram na direção do jogador')
+D.E.length = 0; D.EB.length = 0; D.pBurst(dm, 3, 0.1, 200, [0]); D.E.length = 0; step(30); ok(D.EB.length === 0, 'rajada para se o chefe morrer no meio')
+D.P.x = 240; D.P.inv = 0; D.P.shield = 0; D.P.lives = 5; D.S.beams = []; D.pBeam(240, 0.5, 0.5); step(20); ok(D.P.lives === 5, 'laser: durante o aviso não machuca')
+step(20); ok(D.P.lives === 4, 'laser: depois do aviso tira 1 vida'); D.P.inv = 1e9; step(60); ok(D.S.beams.length === 0, 'o laser some depois de acabar')
+D.P.x = 100; D.P.inv = 1e9; D.E.length = 0; D.S.stage = 2; const hb = D.addE(2, 240, 200); D.S.boss = hb; hb.hy = 200; D.EB.length = 0; step(1)
+ok(D.bsc() > 1, 'dificuldade dos chefes cresce com a fase (x' + D.bsc().toFixed(2) + ')')
+step(150); ok(D.EB.length > 0 && D.S.boss === hb && !hb.dash, 'chefe 2, fase 1: atira rajadas e leques')
+hb.hp = hb.max * 0.4; step(2); ok(hb.ph0 === 1, 'abaixo de 50% de vida o chefe 2 entra na fase 2')
+hb.dn = 0; step(2); ok(hb.dash && hb.dash.warn > 0.5, 'fase 2: investida começa com aviso')
+const ax = hb.dash.x; const x0 = hb.x; step(30); ok(hb.dash && Math.abs(hb.x - x0) < 60, 'durante o aviso o chefe quase não se move'); D.EB.length = 0
+for (let i = 0; i < 120 && hb.dash; i++) step(1)
+ok(!hb.dash && Math.abs(hb.x - ax) < 3, 'depois do aviso o chefe corta até onde o jogador estava'); step(20); ok(D.EB.length > 0, 'e atira uma rajada ao chegar')
+D.E.length = 0; D.S.boss = null; D.S.stage = 1
 // ---- chefes 2 a 7: sprites ----
 { D.E.length = 0; const st = D.S.stage; const hy = []; for (const s of [1, 2, 3, 4, 5, 6, 7, 8]) { D.S.stage = s; const b = D.addE(2, 240, -120); hy.push(Math.round(b.hy)); D.E.length = 0 } D.S.stage = st
   ok(hy[0] === 165 && hy[1] === 216 && hy.slice(1, 7).every((h) => h > 165 && h < 230) && hy[7] === hy[0], 'cada chefe para numa altura que cabe a sprite (' + hy.join(',') + '); o 8º volta ao chefe 1') }

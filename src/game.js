@@ -129,12 +129,31 @@ function useBomb(){if(mode!='play'||P.bombs<=0||(S.tr&&S.tr.t>2))return;P.bombs-
  EX.push({x:W/2,y:H/2,t:0,s:460});for(let i=0;i<5;i++)EX.push({x:60+Math.random()*(W-120),y:80+Math.random()*(H-220),t:-i*.07,s:120+Math.random()*80});
  for(const e of E.slice()){if(e.y>-30){e.hp-=e.k==2?40:e.k==1?40:99;e.f=.1;if(e.hp<=0)kill(e)}}}
 function kill(e){boom(e.x,e.y,e.k?14:6);explode(e);if(e.k==0){S.kills.caca++;P.energy=Math.min(100,P.energy+1)}else if(e.k==1){S.kills.bomb++;P.energy=Math.min(100,P.energy+6)}else{S.bosses++;P.energy=Math.min(100,P.energy+15)}
-dropFrom(e);if(e.k==2){S.boss=null;if(S.story)winMission();else{S.tr={t:0,done:false};EB=[]}}
+dropFrom(e);if(e.k==2){S.boss=null;S.bq=[];S.beams=[];if(S.story)winMission();else{S.tr={t:0,done:false};EB=[]}}
 E.splice(E.indexOf(e),1)}
 function hurt(){if(P.inv>0||P.shield>0)return;boom(P.x,P.y,40,'#9fd8ff');EX.push({x:P.x,y:P.y,t:0,s:96});P.lives--;S.lost++;if(S.inf){S.adapt=Math.max(.7,(S.adapt||1)-.15);S.hurtW=1;S.cleanW=0}P.inv=2;P.level=Math.max(1,P.level-1);EB=[];
 if(P.lives==1)radio('G06');if(P.lives<=0)endRun(false)}
+// ===== Chefes: biblioteca de padrões, fases por vida e comportamentos =====
+const bsc=()=>1+Math.min(.5,(S.stage-1)*.06)+Math.floor((S.stage-1)/7)*.15;
+function bq(t,fn){(S.bq||(S.bq=[])).push({t,fn})}
+function bshot(x,y,a,sp){EB.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp})}
+function pFan(e,n,spread,sp,ox=0,oy=0){const a0=Math.atan2(P.y-(e.y+oy),P.x-(e.x+ox));for(let i=0;i<n;i++)bshot(e.x+ox,e.y+oy,a0+(n>1?(i/(n-1)-.5)*spread:0),sp)}
+function pBurst(e,n,iv,sp,ox){for(let i=0;i<n;i++)bq(i*iv,()=>{if(!E.includes(e))return;for(const o of ox)bshot(e.x+o,e.y+30,Math.atan2(P.y-(e.y+30),P.x-(e.x+o)),sp)})}
+function pSpiral(e,n,iv,sp,step,arms=1){const o=S.t;for(let i=0;i<n;i++)bq(i*iv,()=>{if(!E.includes(e))return;for(let j=0;j<arms;j++)bshot(e.x,e.y,o+i*step+j*6.283/arms,sp)})}
+function pWall(e,sp,gapX,gapW,step=30){for(let x=20;x<=W-20;x+=step)if(Math.abs(x-gapX)>gapW/2)EB.push({x,y:e.y+40,vx:0,vy:sp})}
+function pBeam(x,warn,dur,w=34){(S.beams||(S.beams=[])).push({x,t:-warn,dur,w})}
+function bossPhase(e,th){const f=e.hp/e.max;let p=0;for(const t of th)if(f<=t)p++;if(p!=(e.ph0||0)){e.ph0=p;EB=[];S.bq=[];S.beams=[];S.flash=.25;e.cd=1.6;e.dash=null;ft('FASE '+(p+1),W/2,H/2-70,'#ff9a8a')}return p}
+function bossClassic(e){e.x=W/2+Math.sin(S.t*.8)*80;
+ if(e.cd<=0){if(Math.random()<.5)ring(e,14,150,S.t);else for(let i=-3;i<=3;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.18;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*220,vy:Math.sin(a)*220})}e.cd=1.2}}
+// Chefe 2 (Caçador): rajadas miradas dos dois canhões e, na fase 2, investidas avisadas
+function bossHunter(e,dt){const ph=bossPhase(e,[.5]),k=bsc(),sp=Math.min(1.3,k);
+ if(e.dash){const d=e.dash;d.t+=dt;if(d.t>=d.warn){const dx=d.x-e.x;e.x+=Math.sign(dx)*Math.min(Math.abs(dx),760*dt);if(Math.abs(d.x-e.x)<2){e.dash=null;pBurst(e,5,.09,250*sp,[-34,34]);e.cd=1.2}}return}
+ e.x+=(W/2+Math.sin(S.t*.9)*110-e.x)*Math.min(1,2*dt);
+ if(ph&&S.t>=(e.dn||0)){e.dn=S.t+6.5/k;e.dash={x:Math.max(70,Math.min(W-70,P.x)),t:0,warn:.9};return}
+ if(e.cd<=0){e.alt=!e.alt;if(e.alt)pBurst(e,3+2*ph,.11,230*sp,[-34,34]);else pFan(e,5+2*ph,.9,200*sp,0,30);e.cd=(ph?1.25:1.7)/k}}
+const BOSS_AI=[bossClassic,bossHunter];
 function update(dt){S.t+=dt;bgY+=60*dt;
-if(S.tr){const T=S.tr;T.t+=dt;if(T.t>=2.8&&!T.done){T.done=true;S.stage++;S.bt=40;E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[];P.x=W/2;P.y=H-110}if(T.t>=4.2)S.tr=null}
+if(S.tr){const T=S.tr;T.t+=dt;if(T.t>=2.8&&!T.done){T.done=true;S.stage++;S.bt=40;S.bq=[];S.beams=[];E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[];P.x=W/2;P.y=H-110}if(T.t>=4.2)S.tr=null}
 const dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
 P.x=Math.max(20,Math.min(W-20,P.x+dx*P.pl.spd*dt));P.y=Math.max(40,Math.min(H-30,P.y+dy*P.pl.spd*dt));
 if(!S.r1&&!S.tr){S.r1=1;radio(S.mis&&S.mis.r.inicio||'G01')}
@@ -154,11 +173,12 @@ for(const e of E.slice()){e.f-=dt;e.cd-=dt;
 if(e.k==0){if(e.zig){e.y+=e.vy*1.15*dt;e.x=Math.max(20,Math.min(W-20,e.x+Math.sin(S.t*4.5+e.ph)*e.vx*2.4*dt))}else{e.y+=e.vy*dt;e.x+=Math.sin(S.t*2+e.ph)*e.vx*dt}if(e.cd<=0&&e.y>0&&e.y<H*.6){aim(e,170);e.cd=3+Math.random()*3}}
 else if(e.k==1){if(e.press){e.y+=38*dt;e.x=Math.max(40,Math.min(W-40,e.x+Math.sin(S.t+e.ph)*40*dt))}else if(e.y<150)e.y+=e.vy*dt;else{e.x+=Math.sin(S.t+e.ph)*50*dt;e.y+=12*dt}
 if(e.cd<=0&&e.y>0){for(let i=-1;i<=1;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.25;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*190*spdM(),vy:Math.sin(a)*190*spdM()})}e.cd=1.7}}
-else{if(e.y<e.hy)e.y+=e.vy*dt;else{e.x=W/2+Math.sin(S.t*.8)*80;
-if(e.cd<=0){if(Math.random()<.5)ring(e,14,150,S.t);else for(let i=-3;i<=3;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.18;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*220,vy:Math.sin(a)*220})}e.cd=1.2}}}
+else{if(e.y<e.hy)e.y+=e.vy*dt;else(BOSS_AI[bossIdx(S.stage)]||bossClassic)(e,dt)}
 if(e.press&&e.y>H+10){S.leaks++;E.splice(E.indexOf(e),1);leak()}else if(e.y>H+90)E.splice(E.indexOf(e),1)}
 P.energy=Math.min(100,P.energy+1.5*dt);for(let i=0;i<4;i++)P.scd[i]=Math.max(0,P.scd[i]-dt);
 if(P.laser>0){P.laser-=dt;const dps=50*P.pl.dmg;for(const e of E.slice()){if(e.y<P.y&&e.y>-40&&Math.abs(e.x-P.x)<e.r+16){e.hp-=dps*(1-(e.armor||0)*.5)*dt;e.f=.06;if(e.hp<=0)kill(e)}}EB=EB.filter(b=>!(b.y<P.y&&Math.abs(b.x-P.x)<16))}
+if(S.bq&&S.bq.length){for(const q of S.bq)q.t-=dt;const due=S.bq.filter(q=>q.t<=0);S.bq=S.bq.filter(q=>q.t>0);for(const q of due)q.fn()}
+if(S.beams&&S.beams.length){for(const b of S.beams){b.t+=dt;if(b.t>=0&&b.t<b.dur&&Math.abs(P.x-b.x)<b.w/2+6)hurt()}S.beams=S.beams.filter(b=>b.t<b.dur)}
 for(const b of PB){b.x+=b.vx*dt;b.y+=b.vy*dt}PB=PB.filter(b=>b.y>-20&&b.x>-20&&b.x<W+20);
 for(const b of PB.slice()){for(const e of E){if(Math.hypot(b.x-e.x,b.y-e.y)<e.r+4){e.hp-=Math.max((b.d||1)*.25,(b.d||1)-(e.armor||0));e.f=.06;PB.splice(PB.indexOf(b),1);if(e.hp<=0)kill(e);break}}}
 for(const b of EB){b.x+=b.vx*dt;b.y+=b.vy*dt}EB=EB.filter(b=>b.y>-20&&b.y<H+20&&b.x>-20&&b.x<W+20);
@@ -198,7 +218,8 @@ for(const e of E){if(e.k==0){if(!sprite(FIGHTERS[e.v],e.x,e.y,56,e.f,1))plane(e.
 else if(e.k==2&&BOSSIMG[bossIdx(S.stage)]&&sprite(BOSSIMG[bossIdx(S.stage)],e.x,e.y,BOSSDRAW[bossIdx(S.stage)][0],e.f,1)){}
 else if(e.k==1&&sprite(BOMBERS[e.v],e.x,e.y,104,e.f,1)){}
 else bomber(e.x,e.y,e.k==2?1.7:.75,e.f>0);
-if(e.k==2){X.fillStyle='#0008';X.fillRect(60,54,W-120,8);X.fillStyle='#ff4a1c';X.fillRect(60,54,(W-120)*e.hp/e.max,8)}}
+if(e.k==2){X.fillStyle='#0008';X.fillRect(60,54,W-120,8);X.fillStyle='#ff4a1c';X.fillRect(60,54,(W-120)*e.hp/e.max,8);if(e.dash&&e.dash.t<e.dash.warn){X.strokeStyle='rgba(255,90,70,'+(.45+.3*Math.sin(S.t*25))+')';X.lineWidth=3;X.setLineDash([10,8]);X.beginPath();X.moveTo(e.dash.x,e.y);X.lineTo(e.dash.x,H);X.stroke();X.setLineDash([])}}}
+for(const b of S.beams||[]){if(b.t<0){X.fillStyle='rgba(255,60,40,'+(.12+.1*Math.sin(S.t*30))+')';X.fillRect(b.x-b.w/2,0,b.w,H);X.strokeStyle='rgba(255,90,70,.7)';X.lineWidth=1.5;X.strokeRect(b.x-b.w/2,0,b.w,H)}else{X.fillStyle='rgba(255,70,40,.65)';X.fillRect(b.x-b.w/2,0,b.w,H);X.fillStyle='rgba(255,235,210,.95)';X.fillRect(b.x-b.w/4,0,b.w/2,H)}}
 X.fillStyle=P.pl.bc;for(const b of PB)X.fillRect(b.x-2,b.y-9,4,16);
 for(const b of EB){X.fillStyle='#ff5a36';X.beginPath();X.arc(b.x,b.y,5,0,7);X.fill();X.fillStyle='#fff';X.beginPath();X.arc(b.x,b.y,2,0,7);X.fill()}
 if(mode!='over'&&P.drone){const im=DRONEIMG[P.drone.t];if(im.naturalWidth){const w=40,h=w*im.naturalHeight/im.naturalWidth;X.drawImage(im,P.drone.x-w/2,P.drone.y-h/2,w,h)}}
