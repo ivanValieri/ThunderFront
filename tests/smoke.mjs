@@ -10,9 +10,10 @@ g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').rep
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
 const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const tail = '\nglobalThis.__dbg={TEST,startTest,useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
+globalThis.__TESTE = 1
 const L = { window: {}, canvas: {} }
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true } })
 const canvas = { width: 0, height: 0, style: {}, getContext: () => ctx, getBoundingClientRect: () => ({ left: 0, top: 0, width: 480, height: 854 }), setPointerCapture() {}, addEventListener: (t, f) => { (L.canvas[t] ??= []).push(f) } }
@@ -302,6 +303,19 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   step(60 * 5); ok(!(D.P.slow > 0), 'depois de 5 s o efeito termina'); D.E.length = 0; D.S.boss = null; D.S.stage = 1
   const f3 = D.addE(0, 100, 100); f3.cd = 1e9; f3.vx = 0; const y3 = f3.y; step(60); ok(Math.abs((f3.y - y3) / dN - 1) < 0.05, 'velocidade volta ao normal')
   D.E.length = 0; D.EB.length = 0 }
+// ---- modo teste (?teste=1) ----
+{ die(); D.SAVE.xp = 0; toBase(); ok(D.TEST.on, 'modo teste ligado pela página'); tapAt(40, 20); step(2); ok(mode() === 'teste', 'botão TESTE da base abre o painel')
+  tapAt(385, 136); step(1); tapAt(385, 136); step(1); ok(D.TEST.lv === 2, 'botão + sobe o nível simulado'); tapAt(255, 136); step(1); ok(D.TEST.lv === 1, 'botão − desce'); tapAt(20 + 3 * 110 + 50, 190); step(1); ok(D.TEST.lv === 15, 'atalho 15 define o nível simulado')
+  tapAt(20 + 110 + 50, 190); tapAt(20 + 50, 190); tapAt(20 + 330 + 50, 190); step(1); ok(D.TEST.lv === 15, 'toque fora dos atalhos não muda')
+  tapAt(100, 250); tapAt(350, 250); tapAt(240, 309); tapAt(240, 309); step(1); ok(D.TEST.inf && D.TEST.god && D.TEST.ph === 2, 'alternadores de energia, invencível e fase do chefe')
+  let sent = 0; globalThis.__submitImpl = () => { sent++; return Promise.resolve({}) }; globalThis.__cloud.user = { id: 'x' }; globalThis.__cloud.state = { xp: 0, level: 1, coins: 0, selected: 'comum', owned: ['comum'], drones: ['comum'], selected_drone: 'comum', best: {}, story: { claimed: [], seen: [], done: [], since: 0, stars: {} }, daily: { next_day: 1, can_claim: false, dias: [] } }
+  tapAt(20 + 2 * 110 + 50, 396); step(2); ok(mode() === 'play' && D.S.test && D.S.boss && D.S.stage === 3 && D.S.boss.k === 2, 'botão Chefe 3 começa a luta direto no cenário 3')
+  ok(D.skillState(3) !== 'locked' && D.P.drone, 'nível simulado libera habilidades e drone mesmo na conta nível 1')
+  ok(D.S.boss.hp <= D.S.boss.max * 0.5, 'começa já na fase pedida (limitada às fases do chefe) (vida ' + Math.round(D.S.boss.hp / D.S.boss.max * 100) + '%)')
+  step(60 * 5); ok(D.S.boss.ph0 === 1, 'a fase 2 do chefe 3 começa de fato quando ele chega na posição'); D.P.energy = 3; step(5); ok(D.P.energy === 100, 'energia infinita ligada'); D.P.inv = 0; step(2); ok(D.P.inv > 0, 'invencível mantém a proteção ligada')
+  D.TEST.god = false; D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; D.hurt(); step(3); ok(mode() === 'over' && D.S.res && sent === 0, 'perder no modo teste não envia nada ao servidor')
+  tapAt(240, 300); step(3); globalThis.__cloud.user = null; globalThis.__cloud.state = null; globalThis.__submitImpl = null
+  D.TEST.lv = 0; D.TEST.inf = false; D.TEST.god = false; D.TEST.ph = 0 }
 // ---- modo infinito (parte 3: marcos) ----
 let sent = null
 globalThis.__submitImpl = (...a) => { sent = a; return Promise.resolve({ xp_earned: 5, coins_earned: 3, xp_total: 999, level_before: 3, level_after: 3, level_up: false, cap_hit: false, new_best: true, best_wave: 12, marcos: [{ onda: 10, xp: 60, moedas: 40 }], marcos_hoje: ['10'] }) }

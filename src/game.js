@@ -81,7 +81,10 @@ const totalPower=p=>powerOf(p)+(lvlNow()>=DRONE_LV?dronePower(DRONES[droneIdx()]
 const droneIdx=()=>Math.max(0,DRONES.findIndex(d=>d.id===selDroneId()));
 const mt=()=>S&&S.mis?S.mis.tipo:null;
 const xpNow=()=>logged()?cloud.state.xp:SAVE.xp;
-const lvlNow=()=>logged()?cloud.state.level:levelFromXp(SAVE.xp);
+// Modo teste (só abre com ?teste=1 na página): nível simulado e lutas direto contra um chefe; nada é salvo nem enviado
+const TEST={on:(typeof location!='undefined'&&/[?&]teste=1/.test(location.search))||globalThis.__TESTE===1,lv:0,inf:false,god:false,ph:0};
+const BOSS_PH={1:[],2:[.5],3:[.5],4:[.5],5:[.66,.33],6:[.5],7:[.7,.4,.25]};
+const lvlNow=()=>TEST.on&&TEST.lv?TEST.lv:logged()?cloud.state.level:levelFromXp(SAVE.xp);
 const selIdx=()=>Math.max(0,PLANES.findIndex(p=>p.id===selId()));
 const fm=n=>n.toLocaleString('pt-BR');
 let pendingLv=0,lvShow=1,Q=[],pendingCards=[],RAD=null,RADCD={};
@@ -201,7 +204,7 @@ function bossFinal(e,dt){e.lastLabel='FÚRIA!';const ph=bossPhase(e,[.7,.4,.25])
  const L=[['curve','ring'],['curve','ring','wall','burst'],['curve','wall','beam','spiral','ring','burst'],['curve','beam','wall','spiral','ring','burst']][ph];
  e.st=((e.st||0)+1)%L.length;e.atk=L[e.st];e.cd=A[e.atk]()/k}
 const BOSS_AI=[bossClassic,bossHunter,bossSpider,bossGunship,bossOrbital,bossTowers,bossFinal];
-function update(dt){const edt=dt*(P.slow>0?.4:1);if(P.slow>0)P.slow-=dt;S.t+=dt;bgY+=60*edt;
+function update(dt){if(S.test){if(TEST.inf)P.energy=100;if(TEST.god)P.inv=Math.max(P.inv,1)}const edt=dt*(P.slow>0?.4:1);if(P.slow>0)P.slow-=dt;S.t+=dt;bgY+=60*edt;
 if(S.tr){const T=S.tr;T.t+=dt;if(T.t>=2.8&&!T.done){T.done=true;S.stage++;S.bt=40;S.bq=[];S.beams=[];E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[];P.x=W/2;P.y=H-110}if(T.t>=4.2)S.tr=null}
 const dx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),dy=(keys.ArrowDown||keys.s?1:0)-(keys.ArrowUp||keys.w?1:0);
 P.x=Math.max(20,Math.min(W-20,P.x+dx*P.pl.spd*dt));P.y=Math.max(40,Math.min(H-30,P.y+dy*P.pl.spd*dt));
@@ -303,6 +306,7 @@ function starsOf(){if(!S.won||!S.mis)return 0;let n=1;for(const c of S.mis.est)i
 function leak(){const m=S.mis,d=m&&m.def||{atingida:'A VILA FOI ATINGIDA!',lk:['C1-02','C1-03'],fim:'C1-05'};ft(d.atingida,W/2,H-150,'#ff8a7a');S.flash=.18;if(d.lk[S.leaks-1])radio(d.lk[S.leaks-1]);if(m&&S.leaks>=m.vida){S.vilaCaiu=true;endRun(false)}}
 function winMission(){if(S.victory)return;S.victory=true;S.vt=0;S.tr={t:0,done:true};EB=[];if(S.mis&&S.mis.tipo=='chefe')S.bossDur=S.t-(S.bossT0||S.t);radio(S.mis?S.mis.r.vitoria:(S.story==1?'C1-06':'G11'))}
 function endRun(victory){if(mode=='over')return;mode='over';if(!victory)radio(S.vilaCaiu&&S.mis.def&&S.mis.def.fim||'G05');S.won=!!victory;S.ot=0;S.dur=Math.max((performance.now()-S.t0)/1000,S.t);S.xpRun=xpForRun(S.kills.caca,S.kills.bomb,S.bosses);const stg=Math.min(S.stage,S.bosses+1),mid=victory&&S.mid?S.mid:null;S.stars=starsOf();const st=story();
+ if(S.test){S.sync='ok';S.res={xp_earned:0,coins_earned:0,level_before:0,level_after:0,level_up:false,mission_reward:null};return}
  if(logged()){S.sync='saving';S.res=null;submitRun(S.inf?'infinito':'historia',stg,S.dur,{caca:S.kills.caca,bombardeiro:S.kills.bomb},S.bosses,S.coins,mid,S.inf?S.wave:null).then(r=>{if(r&&!r.error){S.res=r;if(S.inf&&r.new_best)S.newBest=true;S.sync='ok';if(r.level_up)pendingLv=r.level_after}else{S.sync='err';S.err=(r&&r.error)||''}})}
  else{const a=levelFromXp(SAVE.xp);let mr=null;if(mid&&!st.claimed.includes(mid)){const rc=MISSIONS[mid].rec;mr={xp:rc.xp,moedas:rc.moedas,first:true};st.claimed.push(mid)}
   SAVE.xp+=S.xpRun+(mr?mr.xp:0);SAVE.coins+=S.coins+(mr?mr.moedas:0);persist();const b=levelFromXp(SAVE.xp);S.res={xp_earned:S.xpRun,level_before:a,level_after:b,level_up:b>a,coins_earned:S.coins,mission_reward:mr};if(b>a)pendingLv=b}
@@ -315,7 +319,7 @@ function endRun(victory){if(mode=='over')return;mode='over';if(!victory)radio(S.
 function start(story,mid){reset();mode='play';if(story){S.story=story;S.stage=CHAPTERS[story-1].cenario;if(mid){S.mid=mid;S.mis=MISSIONS[mid];S.bt=S.mis.tipo=='chefe'?20:1e9;S.sm=S.mis.tipo=='defesa'?1.5:6}}}
 function goTitle(){reset();Q=[];if(pendingLv){Q.push({t:'lv',lv:pendingLv});pendingLv=0}for(const c of pendingCards)Q.push({t:'card',id:c});pendingCards=[];showNext()}
 function showNext(){const n=Q.shift();if(!n){mode='title';return}if(n.t=='lv'){lvShow=n.lv;mode='levelup';radio(n.lv==2?'G13':'G12')}else openCard(n.id,showNext)}
-function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.res;
+function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.res;if(S.test)txt('MODO TESTE: nada foi salvo',W/2,H/2-176,14,'#ffb36b');
  txt(S.won?'MISSÃO CUMPRIDA!':(S.vilaCaiu?(S.mis.def?S.mis.def.caiu:'A VILA CAIU'):'FIM DE JOGO'),W/2,H/2-(M?136:110),S.won?36:42,S.won?'#ffd23f':'#fff');
  if(M){txt(S.mis.nome,W/2,H/2-112,14,'#9fc4ff');for(let i=0;i<3;i++)txt('★',W/2-36+i*36,H/2-80,30,i<(S.stars||0)?'#ffd23f':'#3a4558')}
  if(S.inf){txt('ONDA ALCANÇADA: '+S.wave,W/2,H/2-82,20,'#ffe066');if(S.newBest)txt('NOVO RECORDE!',W/2,H/2-60,14,'#7CFC9A')}
@@ -329,7 +333,7 @@ function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.
   if(r.cap_hit)txt('Teto diário de ganhos atingido: ganhos reduzidos',W/2,yN,13,'#ffb36b');else if(r.level_up)txt('SUBIU DE NÍVEL!',W/2,yN,16,'#7CFC9A')}
  if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')}
 // ===== Área segura (base) e telas internas =====
-const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','missions','levelup','chapters','archive','card','cap'];
+const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','teste','missions','levelup','chapters','archive','card','cap'];
 const HOT=[
  {id:'hangar',nome:'HANGAR',x:260,y:45,w:430,h:375,ok:1,ly:432},
  {id:'shop',nome:'LOJA',x:55,y:820,w:255,h:210,ok:1,ly:1042},
@@ -365,6 +369,25 @@ function drawDaily(){const d=dailyInfo()||{next_day:1,can_claim:false,dias:[]},t
  txt('Se faltar um dia, a sequência continua de onde parou.',W/2,646,13,'#9fc4ff');
  txt('O novo prêmio libera à meia-noite (horário de Brasília).',W/2,668,12,'#8a99b0');
  backBtn();drawToast()}
+function startTest(n){playIdx=selIdx();start();S.inf=true;S.test=true;S.bt=1e9;S.wave=0;S.adapt=1;S.cleanW=0;S.hurtW=0;
+ if(n){S.stage=n;S.wave=5*n;S.wq={f:0,b:0,boss:0,pair:0};const b=addE(2,W/2,-40);S.boss=b;S.bossT0=S.t;const th=BOSS_PH[n];if(TEST.ph>0&&th.length){const p=Math.min(TEST.ph,th.length);b.hp=b.max*(th[p-1]-.01)}}
+ P.inv=Math.max(P.inv,2)}
+const TG={lvm:[230,116,50,40],lvp:[360,116,50,40],tin:[20,226,210,46],tgo:[250,226,210,46],tph:[20,286,440,46],free:[20,510,440,56]},TQ=[0,7,10,15],tbx=i=>[20+(i%4)*110,i<4?372:430,100,48];
+function drawTest(){bgScene(.88);txt('MODO TESTE',W/2,62,28,'#ffb36b');txt('Nada daqui é salvo nem enviado ao servidor.',W/2,88,13,'#cfe3ff');
+ txt('Nível simulado',20,142,15,'#fff','left');btn('−',...TG.lvm,'#9fc4ff');txt(TEST.lv?String(TEST.lv):'real',330,144,20,'#ffd23f');btn('+',...TG.lvp,'#9fc4ff');
+ TQ.forEach((v,i)=>btn(v?String(v):'REAL',20+i*110,170,100,40,TEST.lv==v?'#ffc400':'#4a6a9a'));
+ btn('ENERGIA ∞: '+(TEST.inf?'SIM':'NÃO'),...TG.tin,TEST.inf?'#7CFC9A':'#4a6a9a');btn('INVENCÍVEL: '+(TEST.god?'SIM':'NÃO'),...TG.tgo,TEST.god?'#7CFC9A':'#4a6a9a');
+ btn('FASE INICIAL DO CHEFE: '+(TEST.ph+1)+'ª',...TG.tph,'#9fc4ff');
+ txt('LUTAR CONTRA',20,358,15,'#fff','left');for(let i=0;i<7;i++)btn('Chefe '+(i+1),...tbx(i),'#ff9a8a');
+ btn('COMBATE LIVRE (ondas)',...TG.free,'#ffc400');
+ txt('O nível simulado libera habilidades e drone só neste aparelho.',W/2,600,12,'#8a99b0');
+ backBtn();drawToast()}
+function testTap(lx,ly){const hit=(r)=>inR(lx,ly,r[0],r[1],r[2],r[3]);
+ if(hit(TG.lvm))TEST.lv=Math.max(0,TEST.lv-1);else if(hit(TG.lvp))TEST.lv=Math.min(40,TEST.lv+1);
+ else if(inR(lx,ly,20,170,440,40)){const i=Math.floor((lx-20)/110);if(i>=0&&i<4&&lx-20-i*110<=100)TEST.lv=TQ[i]}
+ else if(hit(TG.tin))TEST.inf=!TEST.inf;else if(hit(TG.tgo))TEST.god=!TEST.god;else if(hit(TG.tph))TEST.ph=(TEST.ph+1)%4;
+ else if(hit(TG.free))startTest(0);
+ else for(let i=0;i<7;i++)if(hit(tbx(i)))startTest(i+1)}
 function leaveDaily(){if(Q.length)showNext();else mode='title'}
 async function claimDaily(){if(busyDaily||!dailyReady())return;busyDaily=true;const r=await claimCloudDaily();busyDaily=false;
  if(r&&!r.error){flash('Dia '+r.dia+': '+(r.moedas?'+'+fm(r.moedas)+' moedas ':'')+(r.xp?'+'+r.xp+' XP':''),3400);if(r.level_up)Q.push({t:'lv',lv:r.level_after})}
@@ -385,6 +408,7 @@ function drawBase(){bgScene(0);const t=performance.now()/1000;
   if(h.ok){X.strokeStyle='rgba(255,196,0,'+(.45+.3*Math.sin(t*3))+')';X.lineWidth=3;X.strokeRect(x,y,w,hh)}
   chip(h.nome,x+w/2,h.ly*SY,h.ok?'#ffc400':'#9fb0c8')});
  X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,8,144,28);txt('MOEDAS  '+fm(coinsNow()),W-80,27,14,'#ffd23f');levelPanel(8,48);
+ if(TEST.on){X.fillStyle='rgba(5,14,34,.86)';X.fillRect(8,8,70,28);X.strokeStyle='#ffb36b';X.lineWidth=1.5;X.strokeRect(8,8,70,28);txt('TESTE',43,27,14,'#ffb36b')}
  {const rd=dailyReady();X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,48,144,30);X.strokeStyle=rd?'rgba(255,196,0,'+(.6+.4*Math.sin(t*5))+')':'#4a5568';X.lineWidth=2;X.strokeRect(W-152,48,144,30);txt('DIÁRIA',W-92,68,14,rd?'#ffc400':'#8a99b0');if(rd){X.fillStyle='#ff4a1c';X.beginPath();X.arc(W-24,56,6,0,7);X.fill()}}
  drawToast()}
 function drawHangar(){const p=PLANES[bi],own=ownsId(p.id),inUse=selId()==p.id,t=performance.now()/1000;
@@ -522,7 +546,7 @@ function bestWave(){return logged()&&cloud.state&&cloud.state.best&&cloud.state.
 function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+bestWave(),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
 function drawInf(){if(!S.inf||mode!='play')return;const t='ONDA  '+S.wave+(S.wq&&!S.wbreak?'     RESTAM  '+(S.wq.f+S.wq.b+E.length):''),w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066');
  if(S.wave&&S.wt0!=null&&S.t-S.wt0<2.2){X.globalAlpha=Math.min(1,(2.2-(S.t-S.wt0))/.6);txt('ONDA '+S.wave,W/2,H/2-70,44,'#ffe066');if(S.wq&&(S.wq.boss||S.boss))txt('CHEFE!',W/2,H/2-30,26,'#ff8a7a');X.globalAlpha=1}}
-function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,daily:drawDaily,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
+function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,daily:drawDaily,teste:drawTest,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
 function useBi(){const p=PLANES[bi];if(!ownsId(p.id)){mode='shop';return}if(selId()==p.id)return;
  if(logged()){const prev=cloud.state.selected;cloud.state.selected=p.id;chooseCloudPlane(p.id).then(ok=>{if(!ok){cloud.state.selected=prev;flash('Não foi possível trocar de avião.')}})}else{SAVE.sel=bi;persist()}
  playIdx=bi;flash('Avião em uso: '+p.nome)}
@@ -537,6 +561,8 @@ function tap(lx,ly){
  if(mode=='card'){cardTap(lx,ly);return}
  if(mode=='levelup'){showNext();return}
  if((mode=='hangar'||mode=='shop')&&inR(lx,ly,W-112,14,100,34)){mode='drones';di=droneIdx();dConf=-1;return}
+ if(mode=='teste'&&!inR(lx,ly,W/2-80,792,160,44)){testTap(lx,ly);return}
+ if(mode=='title'&&TEST.on&&inR(lx,ly,8,8,70,28)){mode='teste';return}
  if(mode=='daily'){if(inR(lx,ly,W/2-140,556,280,56))claimDaily();else if(inR(lx,ly,W/2-80,792,160,44))leaveDaily();return}
  if(mode=='title'&&inR(lx,ly,W-152,48,144,30)){openDaily();return}
  if(mode=='title'){const h=HOT.find(h=>inR(lx,ly,h.x*SX,h.y*SY,h.w*SX,h.h*SY));if(!h)return;
