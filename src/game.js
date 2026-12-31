@@ -63,7 +63,7 @@ const DROPIMG={xp:ld(dXp),coin:ld(dCoin),pile:ld(dPile),repair:ld(dRepair),power
 const CRYIMG={};for(const [p,u] of Object.entries(import.meta.glob('./assets/cristais/*.png',{eager:true,import:'default'})))CRYIMG[p.split('/').pop().replace('.png','')]=ld(u);
 const LVL_IMGS=Object.entries(import.meta.glob('./assets/levels/nivel-*.png',{eager:true,import:'default'})).sort((a,b)=>a[0].localeCompare(b[0])).map(e=>ld(e[1]));
 const DSZ={coin:30,pile:42,repair:38,power:38,bomb:38,shield:38,chest:60,core:38};
-const CMD={bomb:{x:W-100,y:H-48,r:31},R:70,sr:22};
+const CMD={bomb:{x:W-100,y:H-120,r:31},R:70,sr:22};
 CMD.skills=[180,120,60,0].map(a=>({x:CMD.bomb.x+CMD.R*Math.cos(a*Math.PI/180),y:CMD.bomb.y-CMD.R*Math.sin(a*Math.PI/180),r:CMD.sr}));
 const SKILLS=[{id:'laser',nome:'Laser concentrado',lv:2,cost:40,cd:2,impl:1},{id:'squad',nome:'Esquadrão de apoio',lv:5,cost:55,cd:3,dur:8,impl:1},{id:'emp',nome:'Pulso EMP',lv:10,cost:60,cd:3,impl:1},{id:'slow',nome:'Tempo focado',lv:15,cost:50,cd:3,dur:5,impl:1}];
 // ===== Tabela de inimigos (vida, armadura, crescimento por fase) e de drops =====
