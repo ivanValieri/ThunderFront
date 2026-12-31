@@ -38,7 +38,7 @@ import dCore from './assets/drops/nucleo-energia.png'
 import dXp from './assets/drops/estrela-xp.png'
 import { unlockAudio, syncAudio, playSfx, playVoice, toggleMute, isMuted } from './audio.js'
 import { RADIO, WHO } from './radio.js'
-import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, dronePower, COIN } from './economy.js'
+import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, dronePower, crystalPower, COIN } from './economy.js'
 import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, claimCloudDaily, claimCloudWeekly, claimCloudCrystalWelcome, fuseCloudCrystal, equipCloudCrystal, unequipCloudCrystal, saveStory as saveCloudStory } from './cloud.js'
 import { CHAPTERS, CARDS, AMBIENT, AMBIENT_A_CADA, CARD_ORDER, MISSIONS } from './story.js'
 const PL_URLS=[pl0,pl1,pl2,pl3],BOSS_URLS=[boss1,boss2,boss3,boss4,boss5,boss6,boss7],BG_URLS=[bg1,bg2,bg3,bg4,bg5,bg6,bg7]
@@ -78,7 +78,10 @@ const selId=()=>logged()?cloud.state.selected:PLANES[SAVE.sel].id;
 const DRONES=[{id:'comum',nome:'Comum',cost:0,dmg:.5,cd:.34},{id:'raro',nome:'Raro',cost:2000,dmg:.6,cd:.3},{id:'epico',nome:'Épico',cost:10000,dmg:.75,cd:.26},{id:'lendario',nome:'Lendário',cost:40000,dmg:1,cd:.22}];
 const ownsDrone=id=>id=='comum'||(logged()?(cloud.state.drones||[]).includes(id):SAVE.drones.includes(id));
 const selDroneId=()=>{const id=logged()?(cloud.state.selected_drone||'comum'):SAVE.selDrone;return ownsDrone(id)?id:'comum'};
-const totalPower=p=>powerOf(p)+(lvlNow()>=DRONE_LV?dronePower(DRONES[droneIdx()],p):0);
+const totalPower=p=>{const fx=cryFx(),q=fx.life?{...p,lives:p.lives+1}:p;return crystalPower(powerOf(q)+(lvlNow()>=DRONE_LV?dronePower(DRONES[droneIdx()],p):0),fx.b)};
+const cryBonus=c=>{if(!logged()||!crOpen())return 0;const s=crState(),r=s.slots[c];return r?(s.cfg.bonus[r]||0):0};
+const cryFx=()=>{const b={vermelho:cryBonus('vermelho'),azul:cryBonus('azul'),amarelo:cryBonus('amarelo'),verde:cryBonus('verde')};
+ return{b,dm:1+b.vermelho,sh:1+b.azul,en:1+b.amarelo,cd:1-b.amarelo,life:logged()&&crOpen()&&crState().slots.azul==='lendario'?1:0}};
 const droneIdx=()=>Math.max(0,DRONES.findIndex(d=>d.id===selDroneId()));
 const mt=()=>S&&S.mis?S.mis.tipo:null;
 const xpNow=()=>logged()?cloud.state.xp:SAVE.xp;
@@ -91,7 +94,7 @@ const fm=n=>n.toLocaleString('pt-BR');
 let pendingLv=0,lvShow=1,Q=[],pendingCards=[],RAD=null,RADCD={};
 const errMsg=e=>e&&e.includes('too_fast')?'Aguarde alguns segundos entre as partidas.':e&&e.includes('implausible')?'O servidor recusou esta pontuação.':'Verifique a conexão e tente de novo.';
 addEventListener('tf-cloud',()=>{const i=PLANES.findIndex(p=>p.id===selId());bi=i>=0?i:0});
-function reset(){RAD=null;S={t:0,kills:{caca:0,bomb:0},bosses:0,lost:0,bombsUsed:0,leaks:0,coins:0,flash:0,stage:1,sp:1,sm:6,bt:40,boss:null,tr:{t:2.8,done:true},t0:performance.now(),sync:''};const pl=PLANES[playIdx];P={x:W/2,y:H-110,lives:pl.lives,inv:2,cd:0,level:1,pl,bombs:1,shield:0,energy:50,laser:0,scd:[0,0,0,0]};P.drone=lvlNow()>=DRONE_LV?{x:P.x+52,y:P.y+14,cd:.3,t:droneIdx()}:null;E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[]}
+function reset(){RAD=null;S={t:0,kills:{caca:0,bomb:0},bosses:0,lost:0,bombsUsed:0,leaks:0,coins:0,flash:0,stage:1,sp:1,sm:6,bt:40,boss:null,tr:{t:2.8,done:true},t0:performance.now(),sync:''};const pl=PLANES[playIdx],fx=cryFx();P={fx,maxL:pl.lives+fx.life,x:W/2,y:H-110,lives:pl.lives+fx.life,inv:2,cd:0,level:1,pl,bombs:1,shield:0,energy:50,laser:0,scd:[0,0,0,0]};P.drone=lvlNow()>=DRONE_LV?{x:P.x+52,y:P.y+14,cd:.3,t:droneIdx()}:null;E=[];PB=[];EB=[];PU=[];PT=[];EX=[];FT=[]}
 function plane(x,y,s,c1,c2,down){X.save();X.translate(x,y);if(down)X.scale(1,-1);X.scale(s,s);
 X.fillStyle=c2;X.beginPath();X.moveTo(0,-14);X.lineTo(22,6);X.lineTo(22,11);X.lineTo(0,5);X.lineTo(-22,11);X.lineTo(-22,6);X.closePath();X.fill();
 X.fillRect(-9,12,18,3);X.fillStyle=c1;X.beginPath();X.ellipse(0,0,5,16,0,0,7);X.fill();
@@ -105,7 +108,7 @@ X.fillStyle=f?'#fff':'#333';X.fillRect(-30,-14,8,10);X.fillRect(22,-14,8,10);
 X.fillStyle='#bfe6ff';X.beginPath();X.ellipse(0,-22,4,7,0,0,7);X.fill();X.restore()}
 function boom(x,y,n,c){for(let i=0;i<n;i++){const a=Math.random()*6.28,v=40+Math.random()*180;PT.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:.4+Math.random()*.4,c:c||(Math.random()<.5?'#ffb000':'#ff4a1c')})}}
 function shoot(){const o={1:[[0,0]],2:[[-8,0],[8,0]],3:[[0,0],[-10,-90],[10,90]],4:[[-8,0],[8,0],[-14,-110],[14,110]],5:[[0,0],[-10,-70],[10,70],[-16,-160],[16,160]]}[P.level];
-o.forEach(a=>PB.push({x:P.x+a[0],y:P.y-18,vx:a[1],vy:-640,d:P.pl.dmg}))}
+o.forEach(a=>PB.push({x:P.x+a[0],y:P.y-18,vx:a[1],vy:-640,d:P.pl.dmg*P.fx.dm}))}
 function addE(k,x,y,ph,v){const d=enemyStats(k);
 const e={k,x,y,v:v??Math.floor(Math.random()*(k==0?3:2)),ph:ph||0,hp:d.hp,max:d.hp,armor:d.armor,r:d.r,vy:d.vy,vx:d.vx,cd:1+Math.random()*2,f:0};if(k==2)e.hy=bossHold(S.stage);E.push(e);return e}
 const spdM=()=>S.inf?(1+Math.min(.4,Math.max(0,S.wave-9)*.015))*Math.min(1.15,Math.max(.85,S.adapt||1)):1;
@@ -118,16 +121,16 @@ function ft(s,x,y,c){FT.push({s,x,y,c,t:0})}
 function pickup(p){const x=P.x,y=P.y-34;
  if(p.t=='coin'){S.coins+=COIN.coin;ft('+'+COIN.coin,x,y,'#ffd23f')}
  else if(p.t=='pile'){S.coins+=COIN.pile;ft('+'+COIN.pile,x,y,'#ffd23f')}
- else if(p.t=='repair'){if(P.lives<P.pl.lives){P.lives++;ft('VIDA +1',x,y,'#7CFC9A')}else ft('VIDA CHEIA',x,y,'#7CFC9A')}
+ else if(p.t=='repair'){if(P.lives<P.maxL){P.lives++;ft('VIDA +1',x,y,'#7CFC9A')}else ft('VIDA CHEIA',x,y,'#7CFC9A')}
  else if(p.t=='power'){if(P.level<5){P.level++;ft('TIRO +1',x,y,'#ff9a8a')}else ft('TIRO MÁX',x,y,'#ff9a8a')}
- else if(p.t=='shield'){P.shield=6;ft('ESCUDO',x,y,'#8fc8ff')}
+ else if(p.t=='shield'){P.shield=6*P.fx.sh;ft('ESCUDO',x,y,'#8fc8ff')}
  else if(p.t=='bomb'){if(P.bombs<3){P.bombs++;ft('BOMBA +1',x,y,'#ffb36b')}else ft('BOMBAS CHEIAS',x,y,'#ffb36b')}
  else if(p.t=='core'){P.energy=Math.min(100,P.energy+25);ft('ENERGIA +25',x,y,'#7fe6ff')}
- else if(p.t=='chest'){S.coins+=COIN.chest;if(P.bombs<3)P.bombs++;if(P.lives<P.pl.lives)P.lives++;ft('BAÚ!  +'+COIN.chest,x,y,'#ffd23f')}}
+ else if(p.t=='chest'){S.coins+=COIN.chest;if(P.bombs<3)P.bombs++;if(P.lives<P.maxL)P.lives++;ft('BAÚ!  +'+COIN.chest,x,y,'#ffd23f')}}
 function skillState(i){const s=SKILLS[i];if(!s.impl)return 'soon';if(lvlNow()<s.lv)return 'locked';if(P.scd[i]>0)return 'cd';if(P.energy<s.cost)return 'charging';return 'ready'}
 function useSkill(i){if(mode!='play'||(S.tr&&S.tr.t>2))return;const s=SKILLS[i],st=skillState(i),x=P.x,y=P.y-40;
  if(st=='soon')ft('EM BREVE',x,y,'#9fb0c8');else if(st=='locked')ft('NÍVEL '+s.lv,x,y,'#9fb0c8');else if(st=='charging')ft('SEM ENERGIA',x,y,'#8fc8ff');
- else if(st=='ready'){P.energy-=s.cost;P.scd[i]=s.cd;if(s.id=='laser'){P.laser=2.5;ft('LASER!',x,y,'#7fe6ff')}else if(s.id=='squad'){P.scd[i]=s.cd+s.dur;P.squad={t:s.dur,w:[-90,90].map(o=>({o,x:Math.max(24,Math.min(W-24,P.x+o)),y:H+50,cd:.1}))};ft('ESQUADRÃO!',x,y,'#8fc8ff')}else if(s.id=='emp')usePulse();else if(s.id=='slow'){P.scd[i]=s.cd+s.dur;P.slow=s.dur;ft('TEMPO FOCADO!',x,y,'#b9a8ff')}}}
+ else if(st=='ready'){P.energy-=s.cost;P.scd[i]=s.cd*P.fx.cd;if(s.id=='laser'){P.laser=2.5;ft('LASER!',x,y,'#7fe6ff')}else if(s.id=='squad'){P.scd[i]=s.cd*P.fx.cd+s.dur;P.squad={t:s.dur,w:[-90,90].map(o=>({o,x:Math.max(24,Math.min(W-24,P.x+o)),y:H+50,cd:.1}))};ft('ESQUADRÃO!',x,y,'#8fc8ff')}else if(s.id=='emp')usePulse();else if(s.id=='slow'){P.scd[i]=s.cd*P.fx.cd+s.dur;P.slow=s.dur;ft('TEMPO FOCADO!',x,y,'#b9a8ff')}}}
 function usePulse(){EB=[];S.beams=[];S.bq=[];S.emp={t:0,x:P.x,y:P.y};S.flash=.12;ft('PULSO EMP!',P.x,P.y-40,'#7fe6ff');for(const e of E){if(e.k==2){e.hp-=e.max*.02;e.f=.12;e.cd=Math.max(e.cd,0)+1.5;e.dash=null;if(e.hp<=0)kill(e)}else e.stun=2.5}}
 function cmdTap(lx,ly){const b=CMD.bomb;if(Math.hypot(lx-b.x,ly-b.y)<b.r+8){useBomb();return true}
  for(let i=0;i<4;i++){const c=CMD.skills[i];if(Math.hypot(lx-c.x,ly-c.y)<c.r+8){useSkill(i);return true}}return false}
@@ -137,7 +140,7 @@ function useBomb(){if(mode!='play'||P.bombs<=0||(S.tr&&S.tr.t>2))return;P.bombs-
 function kill(e){boom(e.x,e.y,e.k?14:6);explode(e);if(e.k==0){S.kills.caca++;P.energy=Math.min(100,P.energy+1)}else if(e.k==1){S.kills.bomb++;P.energy=Math.min(100,P.energy+6)}else{S.bosses++;P.energy=Math.min(100,P.energy+15)}
 dropFrom(e);if(e.k==2){S.boss=null;S.bq=[];S.beams=[];if(S.story)winMission();else{S.tr={t:0,done:false};EB=[]}}
 E.splice(E.indexOf(e),1)}
-function hurt(){if(P.inv>0||P.shield>0)return;boom(P.x,P.y,40,'#9fd8ff');EX.push({x:P.x,y:P.y,t:0,s:96});P.lives--;S.lost++;if(S.inf){S.adapt=Math.max(.7,(S.adapt||1)-.15);S.hurtW=1;S.cleanW=0}P.inv=2;P.level=Math.max(1,P.level-1);EB=[];
+function hurt(){if(P.inv>0||P.shield>0)return;boom(P.x,P.y,40,'#9fd8ff');EX.push({x:P.x,y:P.y,t:0,s:96});P.lives--;S.lost++;if(S.inf){S.adapt=Math.max(.7,(S.adapt||1)-.15);S.hurtW=1;S.cleanW=0}P.inv=2*P.fx.sh;P.level=Math.max(1,P.level-1);EB=[];
 if(P.lives==1)radio('G06');if(P.lives<=0)endRun(false)}
 // ===== Chefes: biblioteca de padrões, fases por vida e comportamentos =====
 const bsc=()=>1+Math.min(.5,(S.stage-1)*.06)+Math.floor((S.stage-1)/7)*.15;
@@ -216,9 +219,9 @@ if(S.mis&&S.mis.tipo=='abates'&&!S.victory&&mode=='play'){const k=S.kills.caca,a
 if(S.mis&&S.mis.tipo=='defesa'&&!S.victory&&mode=='play'){const k=S.kills.bomb,a=S.mis.alvo.bombardeiro;if(k>=a/2&&!S.rh){S.rh=1;radio(S.mis.r.meio)}if(k>=a-1&&!S.rf){S.rf=1;radio(S.mis.r.falta)}if(k>=a)winMission()}
 if(S.inf&&mode=='play')waves(edt);
 if(S.victory){S.vt+=dt;if(S.vt>1.9){S.victory=false;endRun(true);return}}
-if(P.drone){const D=P.drone,tx=P.x<W-80?P.x+52:P.x-52;D.x+=(tx-D.x)*Math.min(1,8*dt);D.y+=(P.y+14+Math.sin(S.t*3)*3-D.y)*Math.min(1,8*dt);D.cd-=dt;if(D.cd<=0&&!(S.tr&&S.tr.t>2)&&mode=='play'){PB.push({x:D.x,y:D.y-14,vx:0,vy:-640,d:P.pl.dmg*DRONES[D.t].dmg});D.cd=DRONES[D.t].cd}}
+if(P.drone){const D=P.drone,tx=P.x<W-80?P.x+52:P.x-52;D.x+=(tx-D.x)*Math.min(1,8*dt);D.y+=(P.y+14+Math.sin(S.t*3)*3-D.y)*Math.min(1,8*dt);D.cd-=dt;if(D.cd<=0&&!(S.tr&&S.tr.t>2)&&mode=='play'){PB.push({x:D.x,y:D.y-14,vx:0,vy:-640,d:P.pl.dmg*DRONES[D.t].dmg*P.fx.dm});D.cd=DRONES[D.t].cd}}
 if(S.emp){S.emp.t+=dt;if(S.emp.t>.6)S.emp=null}
-if(P.squad){const q=P.squad;q.t-=dt;for(const a of q.w){const tx=Math.max(24,Math.min(W-24,P.x+a.o)),ty=q.t>.8?P.y+30:H+90;a.x+=(tx-a.x)*Math.min(1,6*dt);a.y+=(ty-a.y)*Math.min(1,(q.t>.8?5:3)*dt);a.cd-=dt;if(a.cd<=0&&q.t>.8&&a.y<H-10&&!(S.tr&&S.tr.t>2)&&mode=='play'){PB.push({x:a.x,y:a.y-18,vx:0,vy:-640,d:P.pl.dmg*.6});a.cd=.22}}if(q.t<=0)P.squad=null}
+if(P.squad){const q=P.squad;q.t-=dt;for(const a of q.w){const tx=Math.max(24,Math.min(W-24,P.x+a.o)),ty=q.t>.8?P.y+30:H+90;a.x+=(tx-a.x)*Math.min(1,6*dt);a.y+=(ty-a.y)*Math.min(1,(q.t>.8?5:3)*dt);a.cd-=dt;if(a.cd<=0&&q.t>.8&&a.y<H-10&&!(S.tr&&S.tr.t>2)&&mode=='play'){PB.push({x:a.x,y:a.y-18,vx:0,vy:-640,d:P.pl.dmg*.6*P.fx.dm});a.cd=.22}}if(q.t<=0)P.squad=null}
 P.inv-=dt;P.cd-=dt;if(S.tr)P.inv=Math.max(P.inv,.1);if(P.cd<=0&&!(S.tr&&S.tr.t>2)){shoot();P.cd=P.pl.cd}
 S.sp-=edt;if(S.sp<=0&&!S.boss&&!S.tr&&!S.inf&&mt()!='defesa'){S.sp=Math.max(1.3,3-S.stage*.25);const x0=70+Math.random()*(W-140),n=5,ph=Math.random()*6,fv=Math.floor(Math.random()*3);
 for(let i=0;i<n;i++)addE(0,x0+(i-2)*38,-20-Math.abs(i-2)*34,ph,fv)}
@@ -230,8 +233,8 @@ else if(e.k==1){if(e.press){e.y+=38*edt;e.x=Math.max(40,Math.min(W-40,e.x+Math.s
 if(e.cd<=0&&e.y>0){for(let i=-1;i<=1;i++){const a=Math.atan2(P.y-e.y,P.x-e.x)+i*.25;EB.push({x:e.x,y:e.y,vx:Math.cos(a)*190*spdM(),vy:Math.sin(a)*190*spdM()})}e.cd=1.7}}
 else{if(e.y<e.hy)e.y+=e.vy*edt;else(BOSS_AI[bossIdx(S.stage)]||bossClassic)(e,edt)}
 if(e.press&&e.y>H+10){S.leaks++;E.splice(E.indexOf(e),1);leak()}else if(e.y>H+90)E.splice(E.indexOf(e),1)}
-P.energy=Math.min(100,P.energy+1.5*dt);for(let i=0;i<4;i++)P.scd[i]=Math.max(0,P.scd[i]-dt);
-if(P.laser>0){P.laser-=dt;const dps=50*P.pl.dmg;for(const e of E.slice()){if(e.y<P.y&&e.y>-40&&Math.abs(e.x-P.x)<e.r+16){e.hp-=dps*(1-(e.armor||0)*.5)*dt;e.f=.06;if(e.hp<=0)kill(e)}}EB=EB.filter(b=>!(b.y<P.y&&Math.abs(b.x-P.x)<16))}
+P.energy=Math.min(100,P.energy+1.5*P.fx.en*dt);for(let i=0;i<4;i++)P.scd[i]=Math.max(0,P.scd[i]-dt);
+if(P.laser>0){P.laser-=dt;const dps=50*P.pl.dmg*P.fx.dm;for(const e of E.slice()){if(e.y<P.y&&e.y>-40&&Math.abs(e.x-P.x)<e.r+16){e.hp-=dps*(1-(e.armor||0)*.5)*dt;e.f=.06;if(e.hp<=0)kill(e)}}EB=EB.filter(b=>!(b.y<P.y&&Math.abs(b.x-P.x)<16))}
 if(S.bq&&S.bq.length){for(const q of S.bq)q.t-=edt;const due=S.bq.filter(q=>q.t<=0);S.bq=S.bq.filter(q=>q.t>0);for(const q of due)q.fn()}
 if(S.beams&&S.beams.length){for(const b of S.beams){b.t+=edt;if(b.t>=0&&b.t<b.dur&&Math.abs(P.x-b.x)<b.w/2+6)hurt()}S.beams=S.beams.filter(b=>b.t<b.dur)}
 for(const b of PB){b.x+=b.vx*dt;b.y+=b.vy*dt}PB=PB.filter(b=>b.y>-20&&b.x>-20&&b.x<W+20);
@@ -402,7 +405,7 @@ function testTap(lx,ly){const hit=(r)=>inR(lx,ly,r[0],r[1],r[2],r[3]);
 // ===== Cristais: roleta de 4 espaços (um por cor) + fusão 4 por 1 =====
 const CCOL=['vermelho','azul','amarelo','verde'],CRAR=['incomum','raro','epico','lendario'],CNAME={vermelho:'FORÇA',azul:'RESISTÊNCIA',amarelo:'HABILIDADES',verde:'COLHEITA'},
  CHEX={vermelho:'#ff7a68',azul:'#62b8ff',amarelo:'#ffd23f',verde:'#6dff8a'},RNAME={incomum:'Comum',raro:'Raro',epico:'Épico',lendario:'Lendário'},
- CEFF={vermelho:'dano dos tiros',azul:'resistência',amarelo:'energia e habilidades',verde:'moedas e XP'},
+ CEFF={vermelho:'dano dos tiros',azul:'escudo e proteção',amarelo:'energia e recarga',verde:'moedas e XP (em breve)'},
  CRY_DEF={bonus:{incomum:.02,raro:.04,epico:.07,lendario:.12},fusao:{incomum:{chance:.5,garantido:4},raro:{chance:.35,garantido:6},epico:{chance:.2,garantido:10}}},
  CSL=[[240,152],[310,222],[240,292],[170,222]],CWC=[240,222],pct=v=>Math.round(v*100)+'%';
 let crC=0,crR=0,busyCry=false,crFx=null,crWelcomeAsked=false;
@@ -422,7 +425,7 @@ function drawCrystals(){const st=crState(),cfg=st.cfg,t=performance.now()/1000,c
  if(fx){const k=(performance.now()-fx.t0)/1900;if(fx.ok){X.fillStyle='rgba(255,230,120,'+(.5*(1-k))+')';X.beginPath();X.arc(CWC[0],CWC[1],30+k*60,0,7);X.fill();crySprite(fx.c,fx.r,CWC[0],CWC[1],90+Math.sin(k*12)*8)}else txt('FALHOU',CWC[0],CWC[1]+8,20,'#ff7a68')}
  else txt(CNAME[c],CWC[0],CWC[1]+5,12,CHEX[c]);
  txt('CRISTAL '+c.toUpperCase()+'  •  '+CNAME[c],W/2,352,17,CHEX[c]);
- txt(eq?'Equipado: '+RNAME[eq]+'  (+'+pct(cfg.bonus[eq])+' '+CEFF[c]+')':'Nenhum equipado  •  melhora '+CEFF[c],W/2,374,12,'#cfe3ff');
+ txt(eq?'Equipado: '+RNAME[eq]+'  (+'+pct(cfg.bonus[eq])+' '+CEFF[c]+(c=='azul'&&eq=='lendario'?'  •  +1 vida':'')+')':'Nenhum equipado  •  melhora '+CEFF[c],W/2,374,12,'#cfe3ff');
  CRAR.forEach((k,j)=>{const x=20+j*110,n=crQty(c,k),sel=j==crR;
   X.fillStyle=sel?'rgba(40,52,84,.96)':'rgba(11,29,58,.92)';X.fillRect(x,392,100,180);X.strokeStyle=sel?CHEX[c]:'#4a5568';X.lineWidth=sel?3:2;X.strokeRect(x,392,100,180);
   crySprite(c,k,x+50,454,78+(sel?Math.sin(t*3)*3:0),n?1:.3);
@@ -435,7 +438,8 @@ function drawCrystals(){const st=crState(),cfg=st.cfg,t=performance.now()/1000,c
   txt(pct(f.chance)+' de chance de virar '+nx+'  •  se falhar, perde só 1',W/2,670,13,'#cfe3ff');
   txt('Garantido após '+f.garantido+' falhas seguidas  ('+Math.min(f.garantido,st.pity[r]||0)+'/'+f.garantido+' em '+RNAME[r]+')',W/2,692,13,'#9fc4ff')}
  else txt('Lendário é a raridade máxima.',W/2,670,13,'#cfe3ff');
- txt('Equipar usa 1 cristal. A roleta tem um espaço por cor.',W/2,722,12,'#8a99b0');
+ txt(c=='azul'&&r=='lendario'?'Azul lendário: também dá +1 vida em cada partida.':'Equipar usa 1 cristal. A roleta tem um espaço por cor.',W/2,722,12,c=='azul'&&r=='lendario'?'#9fc4ff':'#8a99b0');
+ {const p0=PLANES[selIdx()],fx=cryFx(),base=powerOf(fx.life?{...p0,lives:p0.lives+1}:p0)+(lvlNow()>=DRONE_LV?dronePower(DRONES[droneIdx()],p0):0),tot=totalPower(p0);txt('POWER '+tot+(tot>base?'   (+'+(tot-base)+' dos cristais)':''),W/2,752,15,'#ffb36b')}
  backBtn();drawToast()}
 function crTap(lx,ly){
  CSL.forEach((p,i)=>{if((lx-p[0])**2+(ly-p[1])**2<=38*38)crC=i});

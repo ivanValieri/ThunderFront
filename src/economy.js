@@ -25,3 +25,7 @@ export const powerOf = (p) => Math.round(100 * p.dmg * (0.13 / p.cd) * (1 + 0.1 
 
 // Poder do drone: dano e cadência do drone sobre o dano do avião em uso (d = {dmg: fração do dano do avião, cd: segundos entre tiros})
 export const dronePower = (d, p) => Math.round(100 * p.dmg * d.dmg * (0.13 / d.cd))
+
+// Cristais equipados somam ao Power: cada cor pesa de acordo com o quanto muda o combate (verde = colheita, ainda sem peso)
+export const CRY_POWER_W = { vermelho: 1, azul: 0.6, amarelo: 0.4, verde: 0 }
+export const crystalPower = (base, b) => Math.round(base * (1 + Object.keys(CRY_POWER_W).reduce((s, c) => s + CRY_POWER_W[c] * ((b && b[c]) || 0), 0)))

@@ -10,7 +10,7 @@ g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').rep
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
 const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudCrystalWelcome=(...a)=>globalThis.__welcomeImpl?globalThis.__welcomeImpl(...a):Promise.resolve({}),fuseCloudCrystal=(...a)=>globalThis.__fuseImpl?globalThis.__fuseImpl(...a):Promise.resolve({}),equipCloudCrystal=(...a)=>globalThis.__equipImpl?globalThis.__equipImpl(...a):Promise.resolve({}),unequipCloudCrystal=(...a)=>globalThis.__unequipImpl?globalThis.__unequipImpl(...a):Promise.resolve({}),claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={TEST,startTest,get crR(){return crR},get crC(){return crC},get dailyAsked(){return dailyAsked},set dailyAsked(v){dailyAsked=v},useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const tail = '\nglobalThis.__dbg={TEST,startTest,get totalPower(){return totalPower(PLANES[selIdx()])},get crR(){return crR},get crC(){return crC},get dailyAsked(){return dailyAsked},set dailyAsked(v){dailyAsked=v},useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 globalThis.__TESTE = 1
@@ -324,6 +324,22 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   step(30); ok(wc === 1, 'não repete o pedido na mesma sessão')
   tapAt(398, 99); step(2); ok(mode() === 'cristais', 'nível 10: botão CRISTAIS abre a tela'); tapAt(240, 814); step(2)
   globalThis.__welcomeImpl = null; globalThis.__cloud.user = null; globalThis.__cloud.state = null }
+// ---- cristais: efeitos nas partidas e no Power ----
+{ die(); toBase(); D.dailyAsked = true
+  const mk = (slots, lv = 12) => ({ xp: 9000, level: lv, coins: 100, selected: 'comum', owned: ['comum'], drones: ['comum'], selected_drone: 'comum', best: {}, story: { claimed: [], seen: [], done: [], since: 0, stars: {} }, daily: { next_day: 1, can_claim: false, dias: [] }, crystals: { inv: [], slots, pity: {}, welcome: true, cfg: { bonus: { incomum: 0.02, raro: 0.04, epico: 0.07, lendario: 0.12 }, fusao: { incomum: { chance: 0.5, garantido: 4 }, raro: { chance: 0.35, garantido: 6 }, epico: { chance: 0.2, garantido: 10 } } } } })
+  globalThis.__cloud.user = { id: 'x' }; globalThis.__submitImpl = () => Promise.resolve({})
+  globalThis.__cloud.state = mk({}); D.start(); step(200); const pw0 = D.totalPower, base = { lives: D.P.lives, dm: D.P.fx.dm, sh: D.P.fx.sh, en: D.P.fx.en }; const pbd0 = Math.max(...D.PB.map((b) => b.d))
+  ok(base.dm === 1 && base.sh === 1 && base.en === 1, 'sem cristais: nenhum bônus'); die()
+  globalThis.__cloud.state = mk({ vermelho: 'lendario', azul: 'lendario', amarelo: 'epico' }); D.start(); step(200); const pw1 = D.totalPower
+  ok(pw1 > pw0, 'o Power do jogador sobe com os cristais equipados (' + pw0 + ' → ' + pw1 + ')')
+  ok(Math.abs(D.P.fx.dm - 1.12) < 1e-9 && Math.abs(D.P.fx.sh - 1.12) < 1e-9 && Math.abs(D.P.fx.en - 1.07) < 1e-9 && Math.abs(D.P.fx.cd - 0.93) < 1e-9, 'bônus lidos dos cristais equipados (vermelho 12%, azul 12%, amarelo 7%)')
+  ok(D.P.lives === base.lives + 1 && D.P.maxL === base.lives + 1, 'azul lendário dá +1 vida na partida')
+  const pbd1 = Math.max(...D.PB.map((b) => b.d)); ok(Math.abs(pbd1 / pbd0 - 1.12) < 1e-6, 'tiros saem 12% mais fortes com o vermelho lendário (' + pbd0 + ' → ' + pbd1 + ')')
+  D.P.shield = 0; D.PU.push({ t: 'shield', x: D.P.x, y: D.P.y, vy: 0 }); step(5); ok(Math.abs(D.P.shield - 6 * 1.12) < 0.3, 'escudo dura 12% mais (' + D.P.shield.toFixed(2) + 's)')
+  D.P.energy = 10; step(60); const gain = D.P.energy - 10; ok(gain > 1.5 * 1.07 * 0.9, 'energia recarrega mais rápido com o amarelo (' + gain.toFixed(2) + ' em 1s)')
+  D.P.energy = 100; D.P.scd = [0, 0, 0, 0]; D.useSkill(0); ok(Math.abs(D.P.scd[0] - 2 * 0.93) < 1e-6, 'recarga da habilidade cai 7% com o amarelo (' + D.P.scd[0].toFixed(2) + 's)'); die()
+  globalThis.__cloud.state = mk({ vermelho: 'lendario' }, 7); D.start(); step(5); ok(D.P.fx.dm === 1, 'abaixo do nível 10 os cristais não valem'); die()
+  await new Promise((r) => setTimeout(r, 5)); step(5); toBase(); step(3); globalThis.__submitImpl = null; globalThis.__cloud.user = null; globalThis.__cloud.state = null }
 // ---- cristais: roleta e fusão ----
 { die(); toBase(); tapAt(398, 99); step(2); ok(mode() === 'title', 'convidado: botão CRISTAIS só avisa para entrar na conta')
   const calls = []; const S0 = () => globalThis.__cloud.state.crystals
