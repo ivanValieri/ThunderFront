@@ -39,7 +39,7 @@ import dXp from './assets/drops/estrela-xp.png'
 import { unlockAudio, syncAudio, playSfx, playVoice, toggleMute, isMuted } from './audio.js'
 import { RADIO, WHO } from './radio.js'
 import { XP_TABLE, xpForRun, levelFromXp, levelProgress, powerOf, dronePower, COIN } from './economy.js'
-import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, claimCloudDaily, claimCloudWeekly, fuseCloudCrystal, equipCloudCrystal, unequipCloudCrystal, saveStory as saveCloudStory } from './cloud.js'
+import { cloud, submitRun, chooseCloudPlane, buyCloudPlane, buyCloudDrone, chooseCloudDrone, claimCloudDaily, claimCloudWeekly, claimCloudCrystalWelcome, fuseCloudCrystal, equipCloudCrystal, unequipCloudCrystal, saveStory as saveCloudStory } from './cloud.js'
 import { CHAPTERS, CARDS, AMBIENT, AMBIENT_A_CADA, CARD_ORDER, MISSIONS } from './story.js'
 const PL_URLS=[pl0,pl1,pl2,pl3],BOSS_URLS=[boss1,boss2,boss3,boss4,boss5,boss6,boss7],BG_URLS=[bg1,bg2,bg3,bg4,bg5,bg6,bg7]
 const C=document.getElementById('c'),X=C.getContext('2d'),W=480,H=854;C.width=W*2;C.height=H*2;
@@ -298,7 +298,7 @@ if(r<490){X.fillStyle='#000';X.beginPath();X.rect(0,0,W,H);X.arc(W/2,H/2,Math.ma
 if(T>.2&&T<2)txt(S.story?'MISSÃO CUMPRIDA!':'FASE CONCLUÍDA!',W/2,H/2,34,'#ffe066');
 if(T>=2.8&&T<4.0){X.globalAlpha=T<3.6?1:(4-T)/.4;txt('FASE '+S.stage,W/2,H/2,48,'#fff');X.globalAlpha=1}}}
 function screen(a,b,c){X.fillStyle='#000a';X.fillRect(0,0,W,H);txt(a,W/2,H/2-60,44);txt(b,W/2,H/2-10,20,'#ffe066');txt(c,W/2,H/2+40,15,'#cfe3ff')}
-let last=0;function loop(t){audioTick();if(mode=='title'&&!dailyAsked&&!CARD&&dailyReady()){dailyAsked=true;mode='daily'}if(document.body.dataset.mode!==mode)document.body.dataset.mode=mode;const dt=Math.min(.033,(t-last)/1000||0);last=t;
+let last=0;function loop(t){audioTick();if(!crWelcomeAsked&&logged()&&cloud.state.level>=CRY_LV&&cloud.state.crystals&&cloud.state.crystals.welcome===false){crWelcomeAsked=true;crWelcome()}if(mode=='title'&&!dailyAsked&&!CARD&&dailyReady()){dailyAsked=true;mode='daily'}if(document.body.dataset.mode!==mode)document.body.dataset.mode=mode;const dt=Math.min(.033,(t-last)/1000||0);last=t;
 if(mode=='over')S.ot+=dt;if(mode=='play')update(dt);else if(S){bgY+=40*dt}
 if(SCENES.includes(mode))drawScene();else draw();if(mode=='over')drawOver();
 requestAnimationFrame(loop)}
@@ -401,11 +401,12 @@ function testTap(lx,ly){const hit=(r)=>inR(lx,ly,r[0],r[1],r[2],r[3]);
  else for(let i=0;i<7;i++)if(hit(tbx(i)))startTest(i+1)}
 // ===== Cristais: roleta de 4 espaços (um por cor) + fusão 4 por 1 =====
 const CCOL=['vermelho','azul','amarelo','verde'],CRAR=['incomum','raro','epico','lendario'],CNAME={vermelho:'FORÇA',azul:'RESISTÊNCIA',amarelo:'HABILIDADES',verde:'COLHEITA'},
- CHEX={vermelho:'#ff7a68',azul:'#62b8ff',amarelo:'#ffd23f',verde:'#6dff8a'},RNAME={incomum:'Incomum',raro:'Raro',epico:'Épico',lendario:'Lendário'},
+ CHEX={vermelho:'#ff7a68',azul:'#62b8ff',amarelo:'#ffd23f',verde:'#6dff8a'},RNAME={incomum:'Comum',raro:'Raro',epico:'Épico',lendario:'Lendário'},
  CEFF={vermelho:'dano dos tiros',azul:'resistência',amarelo:'energia e habilidades',verde:'moedas e XP'},
  CRY_DEF={bonus:{incomum:.02,raro:.04,epico:.07,lendario:.12},fusao:{incomum:{chance:.5,garantido:4},raro:{chance:.35,garantido:6},epico:{chance:.2,garantido:10}}},
  CSL=[[240,152],[310,222],[240,292],[170,222]],CWC=[240,222],pct=v=>Math.round(v*100)+'%';
-let crC=0,crR=0,busyCry=false,crFx=null;
+let crC=0,crR=0,busyCry=false,crFx=null,crWelcomeAsked=false;
+const CRY_LV=10,crOpen=()=>lvlNow()>=CRY_LV;
 const crState=()=>{const s=logged()&&cloud.state.crystals;return s?{inv:s.inv||[],slots:s.slots||{},pity:s.pity||{},cfg:s.cfg||CRY_DEF}:{inv:[],slots:{},pity:{},cfg:CRY_DEF}};
 const crQty=(c,r)=>{const e=crState().inv.find(i=>i.c===c&&i.r===r);return e?e.q:0};
 const crCanFuse=()=>CCOL.some(c=>CRAR.slice(0,3).some(r=>crQty(c,r)>=4));
@@ -450,7 +451,8 @@ async function crFuse(){if(busyCry)return;const c=CCOL[crC],r=CRAR[crR];
  busyCry=true;const x=await fuseCloudCrystal(c,r);busyCry=false;
  if(x&&!x.error){crFx={t0:performance.now(),ok:x.sucesso,c,r:x.para||r};if(x.sucesso){crR=CRAR.indexOf(x.para);flash('Fusão perfeita! Você ganhou 1 '+RNAME[x.para]+' '+c+'.',3400)}else flash('A fusão falhou: você perdeu 1 cristal.',3200)}
  else flash('Não foi possível fundir. Tente de novo.')}
-function openCrystals(){if(!logged()){flash('Entre na sua conta para usar os cristais.',3200);return}mode='cristais'}
+function openCrystals(){if(!logged()){flash('Entre na sua conta para usar os cristais.',3200);return}if(!crOpen()){flash('Os cristais liberam no nível '+CRY_LV+' (você está no '+lvlNow()+').',3400);return}mode='cristais'}
+async function crWelcome(){const x=await claimCloudCrystalWelcome();if(x&&!x.error)flash('Nível '+CRY_LV+'! Você ganhou seus primeiros cristais: '+x.por_cor+' de cada cor.',4200)}
 function leaveDaily(){if(Q.length)showNext();else mode='title'}
 async function claimDaily(){if(busyDaily||!dailyReady())return;busyDaily=true;const r=await claimCloudDaily();busyDaily=false;
  if(r&&!r.error){flash('Dia '+r.dia+': '+(r.moedas?'+'+fm(r.moedas)+' moedas ':'')+(r.xp?'+'+r.xp+' XP':''),3400);if(r.level_up)Q.push({t:'lv',lv:r.level_after})}
@@ -475,7 +477,7 @@ function drawBase(){bgScene(0);const t=performance.now()/1000;
   chip(h.nome,x+w/2,h.ly*SY,h.ok?'#ffc400':'#9fb0c8')});
  X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,8,144,28);txt('MOEDAS  '+fm(coinsNow()),W-80,27,14,'#ffd23f');levelPanel(8,48);
  if(TEST.on){X.fillStyle='rgba(5,14,34,.86)';X.fillRect(8,8,70,28);X.strokeStyle='#ffb36b';X.lineWidth=1.5;X.strokeRect(8,8,70,28);txt('TESTE',43,27,14,'#ffb36b')}
- {const cf=crCanFuse();X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,84,144,30);X.strokeStyle=cf?'rgba(98,184,255,'+(.6+.4*Math.sin(t*5))+')':'#4a5568';X.lineWidth=2;X.strokeRect(W-152,84,144,30);txt('CRISTAIS',W-80,104,14,cf?'#62b8ff':'#8a99b0');if(cf){X.fillStyle='#62b8ff';X.beginPath();X.arc(W-24,92,6,0,7);X.fill()}}
+ {const cf=crCanFuse()&&crOpen();X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,84,144,30);X.strokeStyle=cf?'rgba(98,184,255,'+(.6+.4*Math.sin(t*5))+')':'#4a5568';X.lineWidth=2;X.strokeRect(W-152,84,144,30);txt(crOpen()?'CRISTAIS':'CRISTAIS  Nv '+CRY_LV,W-80,104,crOpen()?14:12,cf&&crOpen()?'#62b8ff':'#8a99b0');if(cf){X.fillStyle='#62b8ff';X.beginPath();X.arc(W-24,92,6,0,7);X.fill()}}
  {const rd=dailyReady();X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,48,144,30);X.strokeStyle=rd?'rgba(255,196,0,'+(.6+.4*Math.sin(t*5))+')':'#4a5568';X.lineWidth=2;X.strokeRect(W-152,48,144,30);txt('DIÁRIA',W-92,68,14,rd?'#ffc400':'#8a99b0');if(rd){X.fillStyle='#ff4a1c';X.beginPath();X.arc(W-24,56,6,0,7);X.fill()}}
  drawToast()}
 function drawHangar(){const p=PLANES[bi],own=ownsId(p.id),inUse=selId()==p.id,t=performance.now()/1000;

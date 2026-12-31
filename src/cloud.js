@@ -80,6 +80,7 @@ const crystalCall = async (fn, args) => {
   await refresh()
   return data
 }
+export const claimCloudCrystalWelcome = () => crystalCall('claim_crystal_welcome', {})
 export const fuseCloudCrystal = (color, rarity) => crystalCall('fuse_crystals', { p_color: color, p_rarity: rarity })
 export const equipCloudCrystal = (color, rarity) => crystalCall('equip_crystal', { p_color: color, p_rarity: rarity })
 export const unequipCloudCrystal = (color) => crystalCall('unequip_crystal', { p_color: color })

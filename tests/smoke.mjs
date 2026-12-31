@@ -9,7 +9,7 @@ let g = fs.readFileSync(SRC + '/game.js', 'utf8'); const gn = names(g)
 g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').replaceAll('import.meta.glob(', '__glob(')
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
-const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},fuseCloudCrystal=(...a)=>globalThis.__fuseImpl?globalThis.__fuseImpl(...a):Promise.resolve({}),equipCloudCrystal=(...a)=>globalThis.__equipImpl?globalThis.__equipImpl(...a):Promise.resolve({}),unequipCloudCrystal=(...a)=>globalThis.__unequipImpl?globalThis.__unequipImpl(...a):Promise.resolve({}),claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
+const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudCrystalWelcome=(...a)=>globalThis.__welcomeImpl?globalThis.__welcomeImpl(...a):Promise.resolve({}),fuseCloudCrystal=(...a)=>globalThis.__fuseImpl?globalThis.__fuseImpl(...a):Promise.resolve({}),equipCloudCrystal=(...a)=>globalThis.__equipImpl?globalThis.__equipImpl(...a):Promise.resolve({}),unequipCloudCrystal=(...a)=>globalThis.__unequipImpl?globalThis.__unequipImpl(...a):Promise.resolve({}),claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
 const tail = '\nglobalThis.__dbg={TEST,startTest,get crR(){return crR},get crC(){return crC},get dailyAsked(){return dailyAsked},set dailyAsked(v){dailyAsked=v},useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
@@ -313,6 +313,17 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   step(60 * 5); ok(!(D.P.slow > 0), 'depois de 5 s o efeito termina'); D.E.length = 0; D.S.boss = null; D.S.stage = 1
   const f3 = D.addE(0, 100, 100); f3.cd = 1e9; f3.vx = 0; const y3 = f3.y; step(60); ok(Math.abs((f3.y - y3) / dN - 1) < 0.05, 'velocidade volta ao normal')
   D.E.length = 0; D.EB.length = 0 }
+// ---- cristais: liberam no nível 10 e a entrega inicial ----
+{ die(); toBase(); D.dailyAsked = true
+  const mk = (lv, w) => ({ xp: 5000, level: lv, coins: 100, selected: 'comum', owned: ['comum'], drones: ['comum'], selected_drone: 'comum', best: {}, story: { claimed: [], seen: [], done: [], since: 0, stars: {} }, daily: { next_day: 1, can_claim: false, dias: [] }, crystals: { inv: [], slots: {}, pity: {}, welcome: w, cfg: null } })
+  let wc = 0; globalThis.__welcomeImpl = async () => { wc++; globalThis.__cloud.state.crystals.welcome = true; return { raridade: 'incomum', por_cor: 1 } }
+  globalThis.__cloud.user = { id: 'x' }; globalThis.__cloud.state = mk(7, false); step(3); ok(wc === 0, 'nível 7: a entrega de cristais ainda não é pedida')
+  tapAt(398, 99); step(2); ok(mode() === 'title', 'nível 7: botão CRISTAIS avisa que libera no nível 10')
+  D.TEST.lv = 10; tapAt(398, 99); step(2); ok(mode() === 'cristais', 'nível simulado 10 (modo teste) libera a tela'); tapAt(240, 814); step(2); D.TEST.lv = 0
+  globalThis.__cloud.state = mk(10, false); step(3); await new Promise((r) => setTimeout(r, 5)); ok(wc === 1, 'nível 10 sem entrega: o jogo pede os primeiros cristais ao servidor, uma vez')
+  step(30); ok(wc === 1, 'não repete o pedido na mesma sessão')
+  tapAt(398, 99); step(2); ok(mode() === 'cristais', 'nível 10: botão CRISTAIS abre a tela'); tapAt(240, 814); step(2)
+  globalThis.__welcomeImpl = null; globalThis.__cloud.user = null; globalThis.__cloud.state = null }
 // ---- cristais: roleta e fusão ----
 { die(); toBase(); tapAt(398, 99); step(2); ok(mode() === 'title', 'convidado: botão CRISTAIS só avisa para entrar na conta')
   const calls = []; const S0 = () => globalThis.__cloud.state.crystals
