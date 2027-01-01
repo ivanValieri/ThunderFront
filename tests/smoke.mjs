@@ -10,7 +10,7 @@ g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').rep
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
 const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudCrystalWelcome=(...a)=>globalThis.__welcomeImpl?globalThis.__welcomeImpl(...a):Promise.resolve({}),fuseCloudCrystal=(...a)=>globalThis.__fuseImpl?globalThis.__fuseImpl(...a):Promise.resolve({}),equipCloudCrystal=(...a)=>globalThis.__equipImpl?globalThis.__equipImpl(...a):Promise.resolve({}),unequipCloudCrystal=(...a)=>globalThis.__unequipImpl?globalThis.__unequipImpl(...a):Promise.resolve({}),claimCloudDailyMission=(...a)=>globalThis.__dmImpl?globalThis.__dmImpl(...a):Promise.resolve({}),claimCloudDailyBonus=(...a)=>globalThis.__dmBonusImpl?globalThis.__dmBonusImpl(...a):Promise.resolve({}),claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={TEST,startTest,paused:()=>paused,SCENES,get dmReady(){return dmReady},get totalPower(){return totalPower(PLANES[selIdx()])},get crR(){return crR},get crC(){return crC},get dailyAsked(){return dailyAsked},set dailyAsked(v){dailyAsked=v},useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const tail = '\nglobalThis.__dbg={TEST,startTest,PZ:()=>PZ,pzFind:()=>pzFind(),pzHasMove:()=>pzHasMove(),pzShuffle:()=>pzShuffle(),paused:()=>paused,SCENES,get dmReady(){return dmReady},get totalPower(){return totalPower(PLANES[selIdx()])},get crR(){return crR},get crC(){return crC},get dailyAsked(){return dailyAsked},set dailyAsked(v){dailyAsked=v},useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 globalThis.__TESTE = 1
@@ -454,4 +454,32 @@ globalThis.__cloud.user = null; globalThis.__cloud.state = null
   L.window.keydown.forEach((f) => f({ key: 'p', preventDefault() {}, target: null })); step(3); ok(D.paused() === 1, 'tecla P pausa'); L.window.keydown.forEach((f) => f({ key: 'p', preventDefault() {}, target: null })); step(3); ok(D.paused() === 0, 'tecla P retoma')
   tapAt(282, 24); step(3); tapAt(240, 476); step(3); ok(D.paused() === 2, 'ABORTAR PARTIDA no menu de pausa abre a confirmação'); tapAt(240, 426); step(3)
   ok(mode() === 'over' && D.S.abort === true && D.S.won === false, 'SIM, ABORTAR termina a partida como derrota abortada'); toBase() }
+// ---- puzzle (motor do tabuleiro) ----
+{ die(); toBase(); tapAt(391, 320); step(2); ok(mode() === 'missions', 'puzzle: quadro de missões'); tapAt(240, 606); step(2); ok(mode() === 'puzzle' && D.PZ() === null, 'card PUZZLE abre a lista de fases')
+  ok(D.SCENES.includes('puzzle'), 'puzzle é desenhado como tela de menu'); tapAt(240, 170); step(2); ok(D.PZ() && D.PZ().li === 0, 'toque na fase 1 inicia o tabuleiro'); step(200)
+  ok(D.PZ().ph === 'idle' && !D.pzFind().size && D.pzHasMove(), 'tabuleiro gerado sem combinações prontas e com jogada possível')
+  const cx = (c) => 37 + 29 + 58 * c, cy = (r) => 196 + 29 + 58 * r
+  const setGrid = (row0, row1) => { const P = D.PZ(); P.ph = 'idle'; P.sel = null; P.fl = []; P.g = Array.from({ length: 7 }, (_, r) => Array.from({ length: 7 }, (_, c) => ({ k: r === 0 ? row0[c] : r === 1 ? row1[c] : (r * 2 + c) % 4, x: c, y: r, vy: 0, s: 1, clr: 0 }))) }
+  const R0 = [0, 1, 2, 2, 3, 0, 1], R1 = [1, 2, 3, 0, 2, 1, 2]
+  setGrid(R0, R1); ok(!D.pzFind().size, 'tabuleiro de teste montado sem combinações')
+  // jogada inválida volta sem gastar jogada
+  setGrid(R0, R1); const P = D.PZ(); P.moves = 20; tapAt(cx(0), cy(6)); step(1); tapAt(cx(1), cy(6)); step(60)
+  ok(P.moves === 20 && P.ph === 'idle' && P.g[6][0].k === (12 + 0) % 4 && P.g[6][1].k === (12 + 1) % 4, 'troca sem combinação volta ao lugar e não gasta jogada')
+  // tocar em peça e depois em outra longe só muda a seleção
+  tapAt(cx(0), cy(5)); step(1); tapAt(cx(4), cy(5)); step(5); ok(P.sel && P.sel[1] === 4 && P.moves === 20, 'tocar numa peça distante só troca a seleção')
+  // jogada válida: vitória com a meta ajustada
+  setGrid(R0, R1); P.moves = 20; P.L = { ...P.L, goals: [{ k: 2, n: 3 }] }; P.got = [0]
+  tapAt(cx(4), cy(0)); step(1); tapAt(cx(4), cy(1)); step(3); ok(P.ph === 'swap' && P.moves === 20, 'troca válida anima primeiro')
+  step(400); ok(P.moves === 19 && P.got[0] >= 3, 'combinação de 3 gasta 1 jogada e conta na meta'); ok(P.ph === 'end' && P.res === 'win', 'meta cumprida encerra a fase com vitória')
+  tapAt(240, 497); step(3); ok(D.PZ() && D.PZ().li === 1 && D.PZ().ph !== 'end', 'PRÓXIMA FASE inicia a fase 2'); step(200)
+  // derrota: acabar as jogadas sem cumprir a meta
+  const P2 = D.PZ(); setGrid(R0, R1); P2.moves = 1; P2.L = { ...P2.L, goals: [{ k: 1, n: 999 }] }; P2.got = [0]
+  tapAt(cx(4), cy(0)); step(1); tapAt(cx(4), cy(1)); step(500); ok(P2.ph === 'end' && P2.res === 'lose' && P2.moves === 0, 'acabaram as jogadas sem a meta: derrota')
+  tapAt(240, 497); step(3); ok(D.PZ() && D.PZ().li === 1 && D.PZ().moves === D.PZ().L.moves, 'TENTAR DE NOVO reinicia a mesma fase'); step(200)
+  // deslizar (swipe) também troca
+  const P3 = D.PZ(); setGrid(R0, R1); P3.moves = 20; P3.L = { ...P3.L, goals: [{ k: 1, n: 999 }] }; P3.got = [0]
+  tapAt(cx(4), cy(0)); L.canvas.pointermove.forEach((f) => f({ clientX: cx(4), clientY: cy(0) + 30, pointerId: 1 })); step(400); ok(P3.moves === 19, 'deslizar a peça para baixo faz a troca')
+  // embaralhar quando não há jogadas
+  D.pzShuffle(); ok(!D.pzFind().size && D.pzHasMove(), 'embaralhar deixa o tabuleiro sem combinações e com jogada')
+  tapAt(240, 814); step(2); ok(D.PZ() === null && mode() === 'puzzle', 'VOLTAR do tabuleiro leva à lista de fases'); tapAt(240, 814); step(2); ok(mode() === 'missions', 'VOLTAR da lista leva ao quadro de missões'); toBase() }
 process.exit(process.exitCode || 0)

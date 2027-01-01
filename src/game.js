@@ -314,7 +314,7 @@ if(T>.2&&T<2)txt(S.story?'MISSÃO CUMPRIDA!':'FASE CONCLUÍDA!',W/2,H/2,34,'#ffe
 if(T>=2.8&&T<4.0){X.globalAlpha=T<3.6?1:(4-T)/.4;txt('FASE '+S.stage,W/2,H/2,48,'#fff');X.globalAlpha=1}}}
 function screen(a,b,c){X.fillStyle='#000a';X.fillRect(0,0,W,H);txt(a,W/2,H/2-60,44);txt(b,W/2,H/2-10,20,'#ffe066');txt(c,W/2,H/2+40,15,'#cfe3ff')}
 let last=0;function loop(t){audioTick();if(!crWelcomeAsked&&logged()&&cloud.state.level>=CRY_LV&&cloud.state.crystals&&cloud.state.crystals.welcome===false){crWelcomeAsked=true;crWelcome()}if(mode=='title'&&!dailyAsked&&!CARD&&dailyReady()){dailyAsked=true;mode='daily'}if(document.body.dataset.mode!==mode)document.body.dataset.mode=mode;const dt=Math.min(.033,(t-last)/1000||0);last=t;
-if(mode=='over')S.ot+=dt;if(mode=='play'&&!paused)update(dt);else if(S&&!paused){bgY+=40*dt}
+if(mode=='over')S.ot+=dt;if(mode=='puzzle')pzUpdate(dt);if(mode=='play'&&!paused)update(dt);else if(S&&!paused){bgY+=40*dt}
 if(SCENES.includes(mode))drawScene();else draw();if(mode=='play'&&paused)drawPauseMenu();if(mode=='over')drawOver();
 requestAnimationFrame(loop)}
 const COND={lost0:()=>!S.lost,dur90:()=>S.dur<=90,dur100:()=>S.dur<=100,dur110:()=>S.dur<=110,dur120:()=>S.dur<=120,dur130:()=>S.dur<=130,dur140:()=>S.dur<=140,dur150:()=>S.dur<=150,leak0:()=>!S.leaks,nobomb:()=>!S.bombsUsed,boss60:()=>(S.bossDur||999)<60};
@@ -350,7 +350,7 @@ function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.
  if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')
  if(S.sync=='ok'&&S.dm0&&cloud.dm&&cloud.dm.slots){const n=cloud.dm.slots.filter((x,i)=>x.prog>=x.alvo&&!S.dm0[i]).length;if(n)txt(n==1?'Missão diária concluída! Colete na base.':n+' missões diárias concluídas! Colete na base.',W/2,yT+28,14,'#ffc400')}}
 // ===== Área segura (base) e telas internas =====
-const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','mech','cristais','dmis','teste','missions','levelup','chapters','archive','card','cap'];
+const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','mech','cristais','dmis','puzzle','teste','missions','levelup','chapters','archive','card','cap'];
 const HOT=[
  {id:'hangar',nome:'HANGAR',x:260,y:45,w:430,h:375,ok:1,ly:432},
  {id:'shop',nome:'LOJA',x:55,y:820,w:255,h:210,ok:1,ly:1042},
@@ -548,6 +548,80 @@ function droneAction(){const d=DRONES[di];if(busyD)return;
  dConf=-1;
  if(logged()){busyD=true;chooseDroneAfter(d)}else{SAVE.coins-=d.cost;SAVE.drones.push(d.id);SAVE.selDrone=d.id;persist();flash('Drone desbloqueado: '+d.nome)}}
 async function chooseDroneAfter(d){const r=await buyCloudDrone(d.id);if(r&&!r.error){await chooseCloudDrone(d.id);if(cloud.state)cloud.state.selected_drone=d.id;flash('Drone desbloqueado: '+d.nome)}else flash(buyErr(r&&r.error));busyD=false}
+// ===== Puzzle: junte 3 ou mais peças iguais =====
+const PZN=7,PZC=58,PZX=(W-PZN*PZC)/2,PZY=196,PZK=['vermelho','azul','amarelo','verde','coin','xp'];
+const PZL=[
+ {n:'Primeiros cristais',moves:20,kinds:4,goals:[{k:0,n:15}]},
+ {n:'Azul em dobro',moves:18,kinds:4,goals:[{k:1,n:18}]},
+ {n:'Hora das moedas',moves:20,kinds:5,goals:[{k:4,n:20}]},
+ {n:'Dois tipos',moves:24,kinds:5,goals:[{k:0,n:14},{k:2,n:14}]},
+ {n:'Moedas e XP',moves:26,kinds:6,goals:[{k:4,n:18},{k:5,n:18}]}];
+let PZ=null;// null = lista de fases
+const pzRnd=n=>Math.floor(Math.random()*n);
+function pzSprite(k,cx,cy,sz){if(k<4)crySprite(PZK[k],'incomum',cx,cy,sz*1.14);else icon(PZK[k],cx,cy,sz*.86)}
+function pzStart(li){const L=PZL[li];PZ={li,L,moves:L.moves,got:L.goals.map(()=>0),g:[],ph:'fall',sel:null,t:0,combo:0,score:0,fl:[],res:null,drag:null};
+ for(let r=0;r<PZN;r++){PZ.g.push([]);for(let c=0;c<PZN;c++){let k,g=PZ.g;do{k=pzRnd(L.kinds)}while((c>=2&&g[r][c-1].k==k&&g[r][c-2].k==k)||(r>=2&&g[r-1][c].k==k&&g[r-2][c].k==k));g[r].push({k,x:c,y:r-PZN,vy:0,s:1,clr:0})}}
+ if(!pzHasMove())pzShuffle()}
+function pzFind(){const m=new Set(),g=PZ.g;for(let r=0;r<PZN;r++)for(let c=0;c<PZN;c++){const t=g[r][c];if(!t||t.clr)continue;
+ if(c<=PZN-3&&g[r][c+1]&&g[r][c+2]&&g[r][c+1].k==t.k&&g[r][c+2].k==t.k){m.add(t);m.add(g[r][c+1]);m.add(g[r][c+2])}
+ if(r<=PZN-3&&g[r+1][c]&&g[r+2][c]&&g[r+1][c].k==t.k&&g[r+2][c].k==t.k){m.add(t);m.add(g[r+1][c]);m.add(g[r+2][c])}}return m}
+function pzSwapCells(a,b){const g=PZ.g,t=g[a[0]][a[1]];g[a[0]][a[1]]=g[b[0]][b[1]];g[b[0]][b[1]]=t}
+function pzHasMove(){for(let r=0;r<PZN;r++)for(let c=0;c<PZN;c++)for(const [dr,dc] of [[0,1],[1,0]]){const r2=r+dr,c2=c+dc;if(r2>=PZN||c2>=PZN)continue;pzSwapCells([r,c],[r2,c2]);const ok=pzFind().size>0;pzSwapCells([r,c],[r2,c2]);if(ok)return true}return false}
+function pzShuffle(){const g=PZ.g,K=PZ.L.kinds;for(let n=0;n<200;n++){for(let r=0;r<PZN;r++)for(let c=0;c<PZN;c++){let k;do{k=pzRnd(K)}while((c>=2&&g[r][c-1].k==k&&g[r][c-2].k==k)||(r>=2&&g[r-1][c].k==k&&g[r-2][c].k==k));g[r][c].k=k}if(pzHasMove())return}}
+function pzTry(a,b){if(PZ.ph!='idle')return;PZ.sel=null;PZ.a=a;PZ.b=b;pzSwapCells(a,b);PZ.ph='swap';PZ.combo=0}
+function pzClear(m){let n=0;for(const t of m){t.clr=1;PZ.L.goals.forEach((g,i)=>{if(g.k==t.k)PZ.got[i]++});n++}PZ.score+=Math.round(n*10*(1+PZ.combo*.5));
+ let sx=0,sy=0;for(const t of m){sx+=t.x;sy+=t.y}const cx=PZX+(sx/m.size+.5)*PZC,cy=PZY+(sy/m.size+.5)*PZC;PZ.fl.push({s:PZ.combo?'COMBO x'+(PZ.combo+1):'+'+n,x:cx,y:cy,t:0,big:PZ.combo>0});PZ.ph='clearing'}
+function pzGravity(){const L=PZ.L;for(let c=0;c<PZN;c++){const col=[];for(let r=PZN-1;r>=0;r--){const t=PZ.g[r][c];if(t&&!t.clr)col.push(t)}const m=PZN-col.length;for(let r=PZN-1;r>=0;r--){if(col.length)PZ.g[r][c]=col.shift();else PZ.g[r][c]={k:pzRnd(L.kinds),x:c,y:r-m,vy:0,s:1,clr:0}}}}
+function pzAfter(){PZ.combo=0;if(PZ.L.goals.every((g,i)=>PZ.got[i]>=g.n)){PZ.ph='end';PZ.res='win';return}if(PZ.moves<=0){PZ.ph='end';PZ.res='lose';return}
+ if(!pzHasMove()){pzShuffle();PZ.fl.push({s:'Sem jogadas: embaralhando!',x:W/2,y:PZY+PZN*PZC/2,t:0,big:1})}PZ.ph='idle'}
+function pzUpdate(dt){if(!PZ)return;PZ.t+=dt;for(const f of PZ.fl)f.t+=dt;PZ.fl=PZ.fl.filter(f=>f.t<1.1);if(PZ.ph=='end'||PZ.ph=='idle')return;
+ let settled=true;const g=PZ.g,lin=PZ.ph=='swap'||PZ.ph=='back';
+ for(let r=0;r<PZN;r++)for(let c=0;c<PZN;c++){const t=g[r][c];if(!t)continue;
+  if(t.clr){t.s=Math.max(0,t.s-dt/.2);if(t.s>0)settled=false;continue}
+  const dx=c-t.x,dy=r-t.y;
+  if(Math.abs(dx)>.001){t.x+=Math.sign(dx)*Math.min(Math.abs(dx),dt*9);settled=false}else t.x=c;
+  if(Math.abs(dy)>.001){if(lin)t.y+=Math.sign(dy)*Math.min(Math.abs(dy),dt*9);else{t.vy=Math.min(18,(t.vy||0)+55*dt);t.y=Math.min(r,t.y+t.vy*dt)}settled=false}else{t.y=r;t.vy=0}}
+ if(!settled)return;const ph=PZ.ph;
+ if(ph=='swap'){const m=pzFind();if(!m.size){pzSwapCells(PZ.a,PZ.b);PZ.ph='back';return}PZ.moves--;pzClear(m)}
+ else if(ph=='back')PZ.ph='idle';
+ else if(ph=='clearing'){pzGravity();PZ.ph='fall'}
+ else if(ph=='fall'){const m=pzFind();if(m.size){PZ.combo++;pzClear(m)}else pzAfter()}}
+const pzCellAt=(lx,ly)=>{const c=Math.floor((lx-PZX)/PZC),r=Math.floor((ly-PZY)/PZC);return c>=0&&c<PZN&&r>=0&&r<PZN?[r,c]:null};
+const PZB={next:[W/2-110,470,220,52],again:[W/2-110,536,220,52],exit:[W/2-110,602,220,52]},pzCard=i=>[20,124+i*104,440,92];
+function pzTap(lx,ly){
+ if(!PZ){if(inR(lx,ly,W/2-80,792,160,44)){mode='missions';return}PZL.forEach((L,i)=>{if(inR(lx,ly,...pzCard(i)))pzStart(i)});return}
+ if(inR(lx,ly,W/2-80,792,160,44)){PZ=null;return}
+ if(PZ.ph=='end'){const win=PZ.res=='win',nx=PZ.li+1<PZL.length;
+  if(win&&nx&&inR(lx,ly,...PZB.next))pzStart(PZ.li+1);else if(inR(lx,ly,...(win&&nx?PZB.again:PZB.next)))pzStart(PZ.li);else if(inR(lx,ly,...(win&&nx?PZB.exit:PZB.again)))PZ=null;return}
+ if(PZ.ph!='idle')return;const cell=pzCellAt(lx,ly);if(!cell){PZ.sel=null;return}
+ const s=PZ.sel;if(s&&Math.abs(s[0]-cell[0])+Math.abs(s[1]-cell[1])==1){pzTry(s,cell);PZ.drag=null;return}
+ PZ.sel=cell;PZ.drag={x:lx,y:ly,cell}}
+function pzMove(e){if(!PZ||!PZ.drag||PZ.ph!='idle')return;const r=C.getBoundingClientRect(),lx=(e.clientX-r.left)/r.width*W,ly=(e.clientY-r.top)/r.height*H,dx=lx-PZ.drag.x,dy=ly-PZ.drag.y;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<22)return;const [r0,c0]=PZ.drag.cell,h=Math.abs(dx)>Math.abs(dy),r1=r0+(h?0:Math.sign(dy)),c1=c0+(h?Math.sign(dx):0);PZ.drag=null;
+ if(r1>=0&&r1<PZN&&c1>=0&&c1<PZN)pzTry([r0,c0],[r1,c1])}
+function drawPuzzle(){const t=performance.now()/1000;bgScene(.84);head('PUZZLE');
+ if(!PZ){txt('Escolha uma fase',W/2,118,14,'#cfe3ff');
+  PZL.forEach((L,i)=>{const [x,y,w,h]=pzCard(i);X.fillStyle='rgba(11,29,58,.92)';X.fillRect(x,y,w,h);X.strokeStyle='#62b8ff';X.lineWidth=2;X.strokeRect(x,y,w,h);
+   txt('FASE '+(i+1),x+14,y+26,13,'#9fc4ff','left');txt(L.n,x+14,y+54,19,'#fff','left');txt(L.moves+' jogadas',x+14,y+78,12,'#ffb36b','left');
+   L.goals.forEach((g,j)=>{pzSprite(g.k,x+w-150+j*76,y+38,34);txt('×'+g.n,x+w-150+j*76+22,y+44,15,'#ffd23f','left')})});
+  backBtn();drawToast();return}
+ const L=PZ.L;X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,112,120,74);X.strokeStyle=PZ.moves<=3&&PZ.ph!='end'?'#ff8a7a':'#4a6a9a';X.lineWidth=2;X.strokeRect(20,112,120,74);
+ txt('JOGADAS',80,134,12,'#9fc4ff');txt(String(PZ.moves),80,172,34,PZ.moves<=3?'#ff8a7a':'#fff');
+ X.fillStyle='rgba(11,29,58,.92)';X.fillRect(150,112,310,74);X.strokeStyle='#4a6a9a';X.strokeRect(150,112,310,74);txt('FASE '+(PZ.li+1)+' · '+L.n,305,132,12,'#9fc4ff');
+ L.goals.forEach((g,i)=>{const n=L.goals.length,cx=150+310*(i+.5)/n,done=PZ.got[i]>=g.n;pzSprite(g.k,cx-34,160,34);txt(done?'✓':Math.min(PZ.got[i],g.n)+'/'+g.n,cx+14,168,18,done?'#7CFC9A':'#ffd23f')});
+ const bw=PZN*PZC;X.fillStyle='rgba(8,20,44,.94)';X.fillRect(PZX-6,PZY-6,bw+12,bw+12);X.strokeStyle='#62b8ff';X.lineWidth=2;X.strokeRect(PZX-6,PZY-6,bw+12,bw+12);
+ for(let r=0;r<PZN;r++)for(let c=0;c<PZN;c++){X.fillStyle=(r+c)%2?'rgba(40,70,120,.55)':'rgba(24,48,92,.55)';X.fillRect(PZX+c*PZC,PZY+r*PZC,PZC,PZC)}
+ X.save();X.beginPath();X.rect(PZX,PZY,bw,bw);X.clip();
+ for(let r=0;r<PZN;r++)for(let c=0;c<PZN;c++){const k=PZ.g[r][c];if(!k)continue;const cx=PZX+(k.x+.5)*PZC,cy=PZY+(k.y+.5)*PZC,s=PZC*.9*k.s;
+  if(PZ.sel&&PZ.sel[0]==r&&PZ.sel[1]==c&&PZ.ph=='idle'){X.fillStyle='rgba(255,230,120,'+(.35+.15*Math.sin(t*8))+')';X.fillRect(PZX+c*PZC+2,PZY+r*PZC+2,PZC-4,PZC-4)}
+  pzSprite(k.k,cx,cy,s*(PZ.sel&&PZ.sel[0]==r&&PZ.sel[1]==c?1.08:1))}
+ X.restore();
+ for(const f of PZ.fl){X.globalAlpha=Math.max(0,1-f.t/1.1);txt(f.s,f.x,f.y-f.t*40,f.big?22:18,f.big?'#ffc400':'#fff');X.globalAlpha=1}
+ txt('Troque duas peças vizinhas (toque ou deslize) para juntar 3 ou mais.',W/2,PZY+bw+34,12,'#9fc4ff');txt('Fase de teste: os prêmios chegam na próxima etapa.',W/2,PZY+bw+54,12,'#8a99b0');
+ if(PZ.ph=='end'){X.fillStyle='rgba(2,8,22,.8)';X.fillRect(0,0,W,H);const win=PZ.res=='win',nx=PZ.li+1<PZL.length;
+  txt(win?'FASE CONCLUÍDA!':'SEM JOGADAS',W/2,330,38,win?'#ffd23f':'#ff8a7a');txt('Pontos: '+PZ.score+(win?'   ·   Jogadas que sobraram: '+PZ.moves:''),W/2,366,14,'#cfe3ff');
+  if(win&&nx){btn('PRÓXIMA FASE',...PZB.next,'#ffc400');btn('JOGAR DE NOVO',...PZB.again,'#9fc4ff');btn('FASES',...PZB.exit,'#62b8ff')}else{btn('TENTAR DE NOVO',...PZB.next,'#ffc400');btn('FASES',...PZB.again,'#9fc4ff')}}
+ backBtn('← FASES');drawToast()}
 // ===== Missões diárias (o servidor sorteia, conta o progresso e paga) =====
 let busyDm=false;
 const dmInfo=()=>logged()&&cloud.dm&&cloud.dm.slots?cloud.dm:null;
@@ -590,6 +664,7 @@ function drawMissions(){bgScene(.82);head('QUADRO DE MISSÕES');
  btn('CAPÍTULOS',40,320,190,52,'#ffc400');btn('ARQUIVO',250,320,190,52,'#9fc4ff');
  infCard();{const rd=dmReady(),t=performance.now()/1000;X.fillStyle=rd?'rgba(60,44,8,.94)':'rgba(11,29,58,.92)';X.fillRect(20,490,440,64);X.strokeStyle=rd?'#ffc400':'#62b8ff';X.lineWidth=rd?3+Math.sin(t*4):2;X.strokeRect(20,490,440,64);
   txt('MISSÕES DIÁRIAS',40,518,18,'#fff','left');const d=dmInfo();txt(!logged()?'Entre na conta':!d?'Carregando...':rd?'Tem prêmio para coletar!':d.slots.filter(s=>s.claimed).length+'/3 coletadas hoje',40,542,12,rd?'#ffc400':'#9fc4ff','left');txt('›',432,530,30,'#9fc4ff')}
+ {X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,574,440,64);X.strokeStyle='#62b8ff';X.lineWidth=2;X.strokeRect(20,574,440,64);txt('PUZZLE',40,602,18,'#fff','left');txt('Combine cristais, moedas e XP',40,626,12,'#9fc4ff','left');txt('›',432,614,30,'#9fc4ff')}
  backBtn();drawToast()}
 // ===== Modo história: cartões, capítulos e arquivo =====
 const CARDURL={},CARDIMG={};for(const [p,u] of Object.entries(import.meta.glob('./assets/story/cards/*.{jpg,jpeg,png,webp}',{eager:true,import:'default'})))CARDURL[p.split('/').pop().replace(/\.[^.]+$/,'')]=u;
@@ -672,7 +747,7 @@ function bestWave(){return logged()&&cloud.state&&cloud.state.best&&cloud.state.
 function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+bestWave(),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
 function drawInf(){if(!S.inf||mode!='play')return;const t='ONDA  '+S.wave+(S.wq&&!S.wbreak?'     RESTAM  '+(S.wq.f+S.wq.b+E.length):''),w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066');
  if(S.wave&&S.wt0!=null&&S.t-S.wt0<2.2){X.globalAlpha=Math.min(1,(2.2-(S.t-S.wt0))/.6);txt('ONDA '+S.wave,W/2,H/2-70,44,'#ffe066');if(S.wq&&(S.wq.boss||S.boss))txt('CHEFE!',W/2,H/2-30,26,'#ff8a7a');X.globalAlpha=1}}
-function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,daily:drawDaily,mech:drawMech,cristais:drawCrystals,dmis:drawDm,teste:drawTest,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
+function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,daily:drawDaily,mech:drawMech,cristais:drawCrystals,dmis:drawDm,puzzle:drawPuzzle,teste:drawTest,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
 function useBi(){const p=PLANES[bi];if(!ownsId(p.id)){mode='shop';return}if(selId()==p.id)return;
  if(logged()){const prev=cloud.state.selected;cloud.state.selected=p.id;chooseCloudPlane(p.id).then(ok=>{if(!ok){cloud.state.selected=prev;flash('Não foi possível trocar de avião.')}})}else{SAVE.sel=bi;persist()}
  playIdx=bi;flash('Avião em uso: '+p.nome)}
@@ -693,6 +768,7 @@ function tap(lx,ly){
  if(mode=='title'&&inR(lx,ly,W-152,48,144,30)){openDaily();return}
  if(mode=='mech'&&inR(lx,ly,20,132,440,130)){openCrystals();return}
  if(mode=='cristais'&&!inR(lx,ly,W/2-80,792,160,44)){crTap(lx,ly);return}
+ if(mode=='puzzle'){pzTap(lx,ly);return}
  if(mode=='title'){const h=HOT.find(h=>inR(lx,ly,h.x*SX,h.y*SY,h.w*SX,h.h*SY));if(!h)return;
   if(h.ok){mode=h.id;if(h.id=='hangar')bi=Math.max(0,PLANES.findIndex(p=>p.id===selId()))}else flash(h.nome+': em breve!');return}
  if(inR(lx,ly,W/2-80,792,160,44)){mode=mode=='drones'?'hangar':mode=='cristais'?'mech':mode=='dmis'?'missions':mode=='cap'?'chapters':(mode=='chapters'||mode=='archive')?'missions':'title';shopConfirm=-1;return}
@@ -700,7 +776,7 @@ function tap(lx,ly){
  else if(mode=='drones'){if(inR(lx,ly,W/2-140,640,280,56))droneAction();else if(ly>180&&ly<600)act(lx<W/2?'ArrowLeft':'ArrowRight')}
  else if(mode=='shop'){PLANES.forEach((p,i)=>{if(inR(lx,ly,150,124+i*164+98,170,40))buy(i)})}
  else if(mode=='dmis'){dmTap(lx,ly)}
- else if(mode=='missions'){if(inR(lx,ly,20,490,440,64)){if(!logged())flash('Entre na sua conta para ver as missões diárias.',3200);else mode='dmis'}else if(inR(lx,ly,40,320,190,52))mode='chapters';else if(inR(lx,ly,250,320,190,52))mode='archive';else if(inR(lx,ly,W-130,418,100,48))startInfinite()}
+ else if(mode=='missions'){if(inR(lx,ly,20,574,440,64)){PZ=null;mode='puzzle'}else if(inR(lx,ly,20,490,440,64)){if(!logged())flash('Entre na sua conta para ver as missões diárias.',3200);else mode='dmis'}else if(inR(lx,ly,40,320,190,52))mode='chapters';else if(inR(lx,ly,250,320,190,52))mode='archive';else if(inR(lx,ly,W-130,418,100,48))startInfinite()}
  else if(mode=='cap'){CHAPTERS[capSel-1].missoes.forEach((mid,i)=>{if(misOpen(mid)&&inR(lx,ly,W-130,140+i*168+84,100,44))startMission(mid)})}
  else if(mode=='chapters'){CHAPTERS.forEach((c,i)=>{if(inR(lx,ly,W-140,124+i*92+24,120,40))startChapter(c.id)})}
  else if(mode=='archive'){archiveRows().forEach((id,i)=>{if(inR(lx,ly,20,124+i*58,440,50))openCard(id,()=>{mode='archive'})})}}
@@ -711,6 +787,7 @@ function act(k){
  if(mode=='chapters'||mode=='archive'){if(k=='Escape')mode='missions';return}
  if(mode=='daily'){if(k=='Enter'||k==' ')claimDaily();else if(k=='Escape')leaveDaily();return}
  if(mode=='dmis'){if(k=='Escape')mode='missions';return}
+ if(mode=='puzzle'){if(k=='Escape'){if(PZ)PZ=null;else mode='missions'}return}
  if(mode=='cristais'){if(k=='ArrowLeft')crR=(crR+3)%4;else if(k=='ArrowRight')crR=(crR+1)%4;else if(k=='ArrowUp')crC=(crC+3)%4;else if(k=='ArrowDown')crC=(crC+1)%4;else if(k=='Enter')crEquip();else if(k=='f'||k=='F')crFuse();else if(k=='Escape')mode='mech';return}
  if(mode=='drones'){if(k=='ArrowLeft'){di=(di+DRONES.length-1)%DRONES.length;dConf=-1}else if(k=='ArrowRight'){di=(di+1)%DRONES.length;dConf=-1}else if(k=='Enter'||k==' ')droneAction();else if(k=='Escape')mode='hangar';return}
  if(mode=='hangar'){if(k=='ArrowLeft')bi=(bi+PLANES.length-1)%PLANES.length;else if(k=='ArrowRight')bi=(bi+1)%PLANES.length;else if(k=='Enter'||k==' ')useBi();else if(k=='Escape')mode='title'}
@@ -725,7 +802,7 @@ let drag=null;C.addEventListener('pointerdown',e=>{const r=C.getBoundingClientRe
 if(mode=='play'){if(paused){pauseTap(lx,ly);return}if(Math.hypot(lx-PBT.p[0],ly-24)<22&&canPause()){setPause(1);return}if(Math.hypot(lx-PBT.a[0],ly-24)<22&&canPause()){setPause(2);return}if(Math.hypot(lx-W/2,ly-24)<20){toggleMute();return}if(cmdTap(lx,ly))return;drag={x:e.clientX,y:e.clientY};C.setPointerCapture(e.pointerId)}
 else if(mode=='over'){if(S.ot>.8&&S.sync!='saving')goTitle()}
 else tap(lx,ly)});
-C.addEventListener('pointermove',e=>{if(!drag||mode!='play')return;P.x=Math.max(20,Math.min(W-20,P.x+(e.clientX-drag.x)/sc*1.3));P.y=Math.max(40,Math.min(H-30,P.y+(e.clientY-drag.y)/sc*1.3));drag={x:e.clientX,y:e.clientY}});
-C.addEventListener('pointerup',()=>drag=null);C.addEventListener('pointercancel',()=>drag=null);
+C.addEventListener('pointermove',e=>{if(mode=='puzzle'){pzMove(e);return}if(!drag||mode!='play')return;P.x=Math.max(20,Math.min(W-20,P.x+(e.clientX-drag.x)/sc*1.3));P.y=Math.max(40,Math.min(H-30,P.y+(e.clientY-drag.y)/sc*1.3));drag={x:e.clientX,y:e.clientY}});
+C.addEventListener('pointerup',()=>{drag=null;if(PZ)PZ.drag=null});C.addEventListener('pointercancel',()=>drag=null);
 
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&canPause()&&!paused)setPause(1)});
