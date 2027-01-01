@@ -318,11 +318,11 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   const mk = (lv, w) => ({ xp: 5000, level: lv, coins: 100, selected: 'comum', owned: ['comum'], drones: ['comum'], selected_drone: 'comum', best: {}, story: { claimed: [], seen: [], done: [], since: 0, stars: {} }, daily: { next_day: 1, can_claim: false, dias: [] }, crystals: { inv: [], slots: {}, pity: {}, welcome: w, cfg: null } })
   let wc = 0; globalThis.__welcomeImpl = async () => { wc++; globalThis.__cloud.state.crystals.welcome = true; return { raridade: 'incomum', por_cor: 1 } }
   globalThis.__cloud.user = { id: 'x' }; globalThis.__cloud.state = mk(7, false); step(3); ok(wc === 0, 'nível 7: a entrega de cristais ainda não é pedida')
-  tapAt(398, 99); step(2); ok(mode() === 'title', 'nível 7: botão CRISTAIS avisa que libera no nível 10')
-  D.TEST.lv = 10; tapAt(398, 99); step(2); ok(mode() === 'cristais', 'nível simulado 10 (modo teste) libera a tela'); tapAt(240, 814); step(2); D.TEST.lv = 0
+  tapAt(93, 320); step(2); tapAt(240, 195); step(2); ok(mode() === 'mech', 'nível 7: o card Cristais da Mecânica avisa que libera no nível 10'); tapAt(240, 814); step(2); ok(mode() === 'title', 'BASE volta da Mecânica para a base')
+  D.TEST.lv = 10; tapAt(93, 320); step(2); tapAt(240, 195); step(2); ok(mode() === 'cristais', 'nível simulado 10 (modo teste) libera a tela'); tapAt(240, 814); step(2); D.TEST.lv = 0
   globalThis.__cloud.state = mk(10, false); step(3); await new Promise((r) => setTimeout(r, 5)); ok(wc === 1, 'nível 10 sem entrega: o jogo pede os primeiros cristais ao servidor, uma vez')
   step(30); ok(wc === 1, 'não repete o pedido na mesma sessão')
-  tapAt(398, 99); step(2); ok(mode() === 'cristais', 'nível 10: botão CRISTAIS abre a tela'); tapAt(240, 814); step(2)
+  tapAt(93, 320); step(2); tapAt(240, 195); step(2); ok(mode() === 'cristais', 'nível 10: botão CRISTAIS abre a tela'); tapAt(240, 814); step(2)
   globalThis.__welcomeImpl = null; globalThis.__cloud.user = null; globalThis.__cloud.state = null }
 // ---- cristais: efeitos nas partidas e no Power ----
 { die(); toBase(); D.dailyAsked = true
@@ -341,14 +341,14 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   globalThis.__cloud.state = mk({ vermelho: 'lendario' }, 7); D.start(); step(5); ok(D.P.fx.dm === 1, 'abaixo do nível 10 os cristais não valem'); die()
   await new Promise((r) => setTimeout(r, 5)); step(5); toBase(); step(3); globalThis.__submitImpl = null; globalThis.__cloud.user = null; globalThis.__cloud.state = null }
 // ---- cristais: roleta e fusão ----
-{ die(); toBase(); tapAt(398, 99); step(2); ok(mode() === 'title', 'convidado: botão CRISTAIS só avisa para entrar na conta')
+{ die(); toBase(); tapAt(93, 320); step(2); tapAt(240, 195); step(2); ok(mode() === 'mech', 'convidado: o card Cristais só avisa para entrar na conta'); tapAt(240, 814); step(2)
   const calls = []; const S0 = () => globalThis.__cloud.state.crystals
   globalThis.__fuseImpl = async (c, r) => { calls.push(['fuse', c, r]); const inv = S0().inv, e = inv.find((i) => i.c === c && i.r === r); if (!e || e.q < 4) return { error: 'not_enough' }; e.q -= 4; const nx = { incomum: 'raro', raro: 'epico', epico: 'lendario' }[r]; inv.push({ c, r: nx, q: 1 }); return { sucesso: true, cor: c, de: r, para: nx, perdeu: 4, falhas: 0 } }
   globalThis.__equipImpl = async (c, r) => { calls.push(['equip', c, r]); S0().slots[c] = r; return { cor: c, raridade: r, trocou: true } }
   globalThis.__unequipImpl = async (c) => { calls.push(['unequip', c]); delete S0().slots[c]; return { cor: c } }
   globalThis.__cloud.user = { id: 'x' }; globalThis.__cloud.state = { xp: 5000, level: 10, coins: 100, selected: 'comum', owned: ['comum'], drones: ['comum'], selected_drone: 'comum', best: {}, story: { claimed: [], seen: [], done: [], since: 0, stars: {} }, daily: { next_day: 1, can_claim: false, dias: [] },
     crystals: { inv: [{ c: 'vermelho', r: 'incomum', q: 5 }, { c: 'vermelho', r: 'raro', q: 2 }, { c: 'azul', r: 'incomum', q: 1 }], slots: {}, pity: { incomum: 2 }, cfg: null } }
-  D.dailyAsked = true; step(2); tapAt(398, 99); step(2); ok(mode() === 'cristais', 'logado: botão CRISTAIS abre a tela'); step(3)
+  D.dailyAsked = true; step(2); tapAt(93, 320); step(2); tapAt(240, 195); step(2); ok(mode() === 'cristais', 'logado: botão CRISTAIS abre a tela'); step(3)
   tapAt(70, 480); step(1); tapAt(70 + 110, 480); step(1); tapAt(70 + 220, 480); step(1); tapAt(352, 616); step(2); await new Promise((r) => setTimeout(r, 5)); ok(calls.length === 0, 'fundir sem 4 cristais não chama o servidor (épico, 0 cristais)')
   tapAt(70, 480); step(1); tapAt(352, 616); step(2); await new Promise((r) => setTimeout(r, 5)); step(2)
   ok(calls.length === 1 && calls[0].join() === 'fuse,vermelho,incomum', 'FUNDIR 4→1 pede ao servidor a fusão vermelho incomum')
@@ -356,7 +356,7 @@ D.E.length = 0; D.S.boss = null; D.S.stage = 1
   tapAt(127, 616); step(2); await new Promise((r) => setTimeout(r, 5)); step(2); ok(calls[1].join() === 'equip,vermelho,raro' && S0().slots.vermelho === 'raro', 'EQUIPAR coloca o raro vermelho na roleta')
   tapAt(127, 616); step(2); await new Promise((r) => setTimeout(r, 5)); step(2); ok(calls[2].join() === 'unequip,vermelho' && !S0().slots.vermelho, 'com ele equipado, o botão vira RETIRAR e tira da roleta')
   tapAt(310, 222); step(1); ok(D.crC === 1, 'tocar num espaço da roleta seleciona a cor (azul)'); tapAt(70 + 330, 480); step(1); tapAt(127, 616); step(2); await new Promise((r) => setTimeout(r, 5)); ok(calls.length === 3, 'equipar cristal que você não tem não chama o servidor')
-  tapAt(240, 814); step(2); ok(mode() === 'title', 'botão BASE volta para a base')
+  tapAt(240, 814); step(2); ok(mode() === 'mech', 'BASE volta da tela de Cristais para a Mecânica'); tapAt(240, 814); step(2); ok(mode() === 'title', 'e da Mecânica para a base')
   globalThis.__fuseImpl = globalThis.__equipImpl = globalThis.__unequipImpl = null; globalThis.__cloud.user = null; globalThis.__cloud.state = null }
 // ---- modo teste (?teste=1) ----
 { die(); D.SAVE.xp = 0; toBase(); ok(D.TEST.on, 'modo teste ligado pela página'); tapAt(40, 20); step(2); ok(mode() === 'teste', 'botão TESTE da base abre o painel')

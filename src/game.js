@@ -337,12 +337,12 @@ function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.
   if(r.cap_hit)txt('Teto diário de ganhos atingido: ganhos reduzidos',W/2,yN,13,'#ffb36b');else if(r.level_up)txt('SUBIU DE NÍVEL!',W/2,yN,16,'#7CFC9A')}
  if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')}
 // ===== Área segura (base) e telas internas =====
-const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','cristais','teste','missions','levelup','chapters','archive','card','cap'];
+const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','mech','cristais','teste','missions','levelup','chapters','archive','card','cap'];
 const HOT=[
  {id:'hangar',nome:'HANGAR',x:260,y:45,w:430,h:375,ok:1,ly:432},
  {id:'shop',nome:'LOJA',x:55,y:820,w:255,h:210,ok:1,ly:1042},
  {id:'missions',nome:'MISSÕES',x:635,y:495,w:265,h:265,ok:1,ly:772},
- {id:'mech',nome:'MECÂNICA',x:45,y:495,w:275,h:265,ok:0,ly:772},
+ {id:'mech',nome:'MECÂNICA',x:45,y:495,w:275,h:265,ok:1,ly:772},
  {id:'medals',nome:'CONQUISTAS',x:675,y:820,w:225,h:170,ok:0,ly:1002},
  {id:'comms',nome:'COMUNICAÇÕES',x:680,y:1030,w:220,h:230,ok:0,ly:1272}];
 let shopConfirm=-1,shopConfirmT=0,busyBuy=false;
@@ -455,6 +455,14 @@ async function crFuse(){if(busyCry)return;const c=CCOL[crC],r=CRAR[crR];
  busyCry=true;const x=await fuseCloudCrystal(c,r);busyCry=false;
  if(x&&!x.error){crFx={t0:performance.now(),ok:x.sucesso,c,r:x.para||r};if(x.sucesso){crR=CRAR.indexOf(x.para);flash('Fusão perfeita! Você ganhou 1 '+RNAME[x.para]+' '+c+'.',3400)}else flash('A fusão falhou: você perdeu 1 cristal.',3200)}
  else flash('Não foi possível fundir. Tente de novo.')}
+function drawMech(){const t=performance.now()/1000,ok=logged()&&crOpen(),cf=crCanFuse()&&ok;bgScene(.84);head('MECÂNICA');
+ X.fillStyle='rgba(11,29,58,.94)';X.fillRect(20,132,440,130);X.strokeStyle=cf?'rgba(98,184,255,'+(.65+.35*Math.sin(t*5))+')':ok?'#62b8ff':'#4a5568';X.lineWidth=cf?3:2;X.strokeRect(20,132,440,130);
+ crySprite('vermelho','lendario',80,197,84,ok?1:.4);crySprite('azul','epico',140,197,60,ok?1:.4);
+ txt('CRISTAIS',320,172,24,ok?'#62b8ff':'#8a99b0');txt('Roleta de 4 espaços e fusão 4 → 1',320,198,13,'#cfe3ff');
+ txt(!logged()?'Entre na conta para usar':!crOpen()?'Libera no nível '+CRY_LV:cf?'Você tem cristais para fundir!':'Toque para abrir',320,228,13,cf?'#62b8ff':'#9fc4ff');
+ X.fillStyle='rgba(11,29,58,.7)';X.fillRect(20,282,440,110);X.strokeStyle='#4a5568';X.lineWidth=2;X.setLineDash([6,5]);X.strokeRect(20,282,440,110);X.setLineDash([]);
+ txt('MELHORIA DE HABILIDADES',240,328,18,'#6b7a90');txt('em breve',240,356,13,'#6b7a90');
+ backBtn();drawToast()}
 function openCrystals(){if(!logged()){flash('Entre na sua conta para usar os cristais.',3200);return}if(!crOpen()){flash('Os cristais liberam no nível '+CRY_LV+' (você está no '+lvlNow()+').',3400);return}mode='cristais'}
 async function crWelcome(){const x=await claimCloudCrystalWelcome();if(x&&!x.error)flash('Nível '+CRY_LV+'! Você ganhou seus primeiros cristais: '+x.por_cor+' de cada cor.',4200)}
 function leaveDaily(){if(Q.length)showNext();else mode='title'}
@@ -478,10 +486,9 @@ function drawLevelUp(){bgScene(.86);const t=performance.now()/1000;badge(lvShow,
 function drawBase(){bgScene(0);const t=performance.now()/1000;
  HOT.forEach(h=>{const x=h.x*SX,y=h.y*SY,w=h.w*SX,hh=h.h*SY;
   if(h.ok){X.strokeStyle='rgba(255,196,0,'+(.45+.3*Math.sin(t*3))+')';X.lineWidth=3;X.strokeRect(x,y,w,hh)}
-  chip(h.nome,x+w/2,h.ly*SY,h.ok?'#ffc400':'#9fb0c8')});
+  chip(h.nome,x+w/2,h.ly*SY,h.ok?'#ffc400':'#9fb0c8');if(h.id=='mech'&&crCanFuse()&&crOpen()){X.fillStyle='#62b8ff';X.beginPath();X.arc(x+w/2+(h.nome.length*7.6+20)/2,h.ly*SY-12,6,0,7);X.fill()}});
  X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,8,144,28);txt('MOEDAS  '+fm(coinsNow()),W-80,27,14,'#ffd23f');levelPanel(8,48);
  if(TEST.on){X.fillStyle='rgba(5,14,34,.86)';X.fillRect(8,8,70,28);X.strokeStyle='#ffb36b';X.lineWidth=1.5;X.strokeRect(8,8,70,28);txt('TESTE',43,27,14,'#ffb36b')}
- {const cf=crCanFuse()&&crOpen();X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,84,144,30);X.strokeStyle=cf?'rgba(98,184,255,'+(.6+.4*Math.sin(t*5))+')':'#4a5568';X.lineWidth=2;X.strokeRect(W-152,84,144,30);txt(crOpen()?'CRISTAIS':'CRISTAIS  Nv '+CRY_LV,W-80,104,crOpen()?14:12,cf&&crOpen()?'#62b8ff':'#8a99b0');if(cf){X.fillStyle='#62b8ff';X.beginPath();X.arc(W-24,92,6,0,7);X.fill()}}
  {const rd=dailyReady();X.fillStyle='rgba(5,14,34,.86)';X.fillRect(W-152,48,144,30);X.strokeStyle=rd?'rgba(255,196,0,'+(.6+.4*Math.sin(t*5))+')':'#4a5568';X.lineWidth=2;X.strokeRect(W-152,48,144,30);txt('DIÁRIA',W-92,68,14,rd?'#ffc400':'#8a99b0');if(rd){X.fillStyle='#ff4a1c';X.beginPath();X.arc(W-24,56,6,0,7);X.fill()}}
  drawToast()}
 function drawHangar(){const p=PLANES[bi],own=ownsId(p.id),inUse=selId()==p.id,t=performance.now()/1000;
@@ -619,7 +626,7 @@ function bestWave(){return logged()&&cloud.state&&cloud.state.best&&cloud.state.
 function infCard(){X.fillStyle='rgba(11,29,58,.92)';X.fillRect(20,410,440,64);X.strokeStyle='#ffc400';X.lineWidth=2;X.strokeRect(20,410,440,64);txt('MODO INFINITO',36,436,18,'#fff','left');txt('Ondas sem fim · chefe a cada 5 ondas · melhor onda: '+bestWave(),36,458,12,'#9fc4ff','left');btn('JOGAR',W-130,418,100,48,'#ffc400')}
 function drawInf(){if(!S.inf||mode!='play')return;const t='ONDA  '+S.wave+(S.wq&&!S.wbreak?'     RESTAM  '+(S.wq.f+S.wq.b+E.length):''),w=t.length*7.2+26;X.fillStyle='rgba(5,14,34,.78)';X.fillRect(W/2-w/2,46,w,22);txt(t,W/2,62,12,'#ffe066');
  if(S.wave&&S.wt0!=null&&S.t-S.wt0<2.2){X.globalAlpha=Math.min(1,(2.2-(S.t-S.wt0))/.6);txt('ONDA '+S.wave,W/2,H/2-70,44,'#ffe066');if(S.wq&&(S.wq.boss||S.boss))txt('CHEFE!',W/2,H/2-30,26,'#ff8a7a');X.globalAlpha=1}}
-function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,daily:drawDaily,cristais:drawCrystals,teste:drawTest,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
+function drawScene(){X.setTransform(2,0,0,2,0,0);({title:drawBase,hangar:drawHangar,shop:drawShop,drones:drawDrones,daily:drawDaily,mech:drawMech,cristais:drawCrystals,teste:drawTest,missions:drawMissions,levelup:drawLevelUp,chapters:drawChapters,archive:drawArchive,card:drawCard,cap:drawCap})[mode]();drawSnd();drawRadio()}
 function useBi(){const p=PLANES[bi];if(!ownsId(p.id)){mode='shop';return}if(selId()==p.id)return;
  if(logged()){const prev=cloud.state.selected;cloud.state.selected=p.id;chooseCloudPlane(p.id).then(ok=>{if(!ok){cloud.state.selected=prev;flash('Não foi possível trocar de avião.')}})}else{SAVE.sel=bi;persist()}
  playIdx=bi;flash('Avião em uso: '+p.nome)}
@@ -638,11 +645,11 @@ function tap(lx,ly){
  if(mode=='title'&&TEST.on&&inR(lx,ly,8,8,70,28)){mode='teste';return}
  if(mode=='daily'){if(inR(lx,ly,W/2-140,556,280,56))claimDaily();else if(inR(lx,ly,...WBT))claimWeekly();else if(inR(lx,ly,W/2-80,792,160,44))leaveDaily();return}
  if(mode=='title'&&inR(lx,ly,W-152,48,144,30)){openDaily();return}
- if(mode=='title'&&inR(lx,ly,W-152,84,144,30)){openCrystals();return}
+ if(mode=='mech'&&inR(lx,ly,20,132,440,130)){openCrystals();return}
  if(mode=='cristais'&&!inR(lx,ly,W/2-80,792,160,44)){crTap(lx,ly);return}
  if(mode=='title'){const h=HOT.find(h=>inR(lx,ly,h.x*SX,h.y*SY,h.w*SX,h.h*SY));if(!h)return;
   if(h.ok){mode=h.id;if(h.id=='hangar')bi=Math.max(0,PLANES.findIndex(p=>p.id===selId()))}else flash(h.nome+': em breve!');return}
- if(inR(lx,ly,W/2-80,792,160,44)){mode=mode=='drones'?'hangar':mode=='cap'?'chapters':(mode=='chapters'||mode=='archive')?'missions':'title';shopConfirm=-1;return}
+ if(inR(lx,ly,W/2-80,792,160,44)){mode=mode=='drones'?'hangar':mode=='cristais'?'mech':mode=='cap'?'chapters':(mode=='chapters'||mode=='archive')?'missions':'title';shopConfirm=-1;return}
  if(mode=='hangar'){if(inR(lx,ly,W/2-140,640,280,56))useBi();else if(ly>180&&ly<600)act(lx<W/2?'ArrowLeft':'ArrowRight')}
  else if(mode=='drones'){if(inR(lx,ly,W/2-140,640,280,56))droneAction();else if(ly>180&&ly<600)act(lx<W/2?'ArrowLeft':'ArrowRight')}
  else if(mode=='shop'){PLANES.forEach((p,i)=>{if(inR(lx,ly,150,124+i*164+98,170,40))buy(i)})}
@@ -656,7 +663,7 @@ function act(k){
  if(mode=='cap'){if(k=='Escape')mode='chapters';return}
  if(mode=='chapters'||mode=='archive'){if(k=='Escape')mode='missions';return}
  if(mode=='daily'){if(k=='Enter'||k==' ')claimDaily();else if(k=='Escape')leaveDaily();return}
- if(mode=='cristais'){if(k=='ArrowLeft')crR=(crR+3)%4;else if(k=='ArrowRight')crR=(crR+1)%4;else if(k=='ArrowUp')crC=(crC+3)%4;else if(k=='ArrowDown')crC=(crC+1)%4;else if(k=='Enter')crEquip();else if(k=='f'||k=='F')crFuse();else if(k=='Escape')mode='title';return}
+ if(mode=='cristais'){if(k=='ArrowLeft')crR=(crR+3)%4;else if(k=='ArrowRight')crR=(crR+1)%4;else if(k=='ArrowUp')crC=(crC+3)%4;else if(k=='ArrowDown')crC=(crC+1)%4;else if(k=='Enter')crEquip();else if(k=='f'||k=='F')crFuse();else if(k=='Escape')mode='mech';return}
  if(mode=='drones'){if(k=='ArrowLeft'){di=(di+DRONES.length-1)%DRONES.length;dConf=-1}else if(k=='ArrowRight'){di=(di+1)%DRONES.length;dConf=-1}else if(k=='Enter'||k==' ')droneAction();else if(k=='Escape')mode='hangar';return}
  if(mode=='hangar'){if(k=='ArrowLeft')bi=(bi+PLANES.length-1)%PLANES.length;else if(k=='ArrowRight')bi=(bi+1)%PLANES.length;else if(k=='Enter'||k==' ')useBi();else if(k=='Escape')mode='title'}
  else if(mode=='missions'){if(k=='Enter'||k==' ')mode='chapters';else if(k=='Escape')mode='title'}
