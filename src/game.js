@@ -552,7 +552,7 @@ function drawDm(){const d=dmInfo(),t=performance.now()/1000;bgScene(.84);head('M
   txt(Math.min(s.prog,s.alvo)+'/'+s.alvo,x+164,y+79,12,'#fff');
   const rw=[];if(s.rec&&s.rec.moedas)rw.push(fm(s.rec.moedas)+' moedas');if(s.rec&&s.rec.xp)rw.push(s.rec.xp+' XP');
   txt('Prêmio: '+rw.join(' + '),x+14,y+104,13,s.claimed?'#8a99b0':'#ffd23f','left');
-  if(s.claimed)txt('✓ FEITA',x+w-62,y+88,16,'#7CFC9A');else btn('COLETAR',...dmBtn(i),'#ffc400',!done||busyDm)});
+  if(s.claimed)txt('✓ FEITA',x+w-62,y+88,16,'#7CFC9A');else if(done)btn('COLETAR',...dmBtn(i),'#ffc400',busyDm);else btn('JOGAR',...dmBtn(i),'#62b8ff')});
  {const [x,y,w,h]=DMB,all=dmAll(d),rd=all&&!d.bonus_claimed,b=d.bonus||{};
   X.fillStyle=rd?'rgba(60,44,8,.94)':'rgba(11,29,58,.92)';X.fillRect(x,y,w,h);X.strokeStyle=d.bonus_claimed?'#4a7a5a':rd?'#ffc400':'#4a5568';X.lineWidth=rd?3+Math.sin(t*4):2;X.strokeRect(x,y,w,h);
   txt('BÔNUS DAS 3 MISSÕES',W/2,y+28,17,rd?'#ffc400':'#fff');
@@ -566,7 +566,8 @@ async function dmClaim(i){const d=dmInfo();if(busyDm||!d||!d.slots[i]||d.slots[i
  else flash('Não foi possível coletar. Tente de novo.')}
 async function dmBonus(){const d=dmInfo();if(busyDm||!d||!dmAll(d)||d.bonus_claimed)return;busyDm=true;const r=await claimCloudDailyBonus();busyDm=false;
  if(r&&!r.error){const c=r.cristal||{};flash('Bônus: +'+fm(r.moedas)+' moedas + cristal '+(c.cor||'')+' comum',3600)}else flash('Não foi possível coletar o bônus.')}
-function dmTap(lx,ly){const d=dmInfo();if(!d)return;d.slots.forEach((s,i)=>{if(inR(lx,ly,...dmBtn(i)))dmClaim(i)});if(inR(lx,ly,...DMBT))dmBonus()}
+function dmGo(s){if(s.tipo=='historia')mode='chapters';else if(s.tipo=='fusao')openCrystals();else startInfinite()}
+function dmTap(lx,ly){const d=dmInfo();if(!d)return;for(let i=0;i<d.slots.length;i++){const s=d.slots[i];if(s.claimed||!inR(lx,ly,...dmBtn(i)))continue;if(dmDone(s))dmClaim(i);else dmGo(s);return}if(inR(lx,ly,...DMBT))dmBonus()}
 function lockedCard(t,y){X.fillStyle='rgba(11,29,58,.7)';X.fillRect(20,y,440,64);X.strokeStyle='#4a5568';X.lineWidth=1.5;X.strokeRect(20,y,440,64);txt(t,40,y+28,18,'#8a99b0','left');txt('EM BREVE',40,y+50,12,'#6b7a90','left')}
 function drawMissions(){bgScene(.82);head('QUADRO DE MISSÕES');
  const idx=Math.max(0,PLANES.findIndex(p=>p.id===selId())),p=PLANES[idx];

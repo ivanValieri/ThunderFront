@@ -427,7 +427,7 @@ globalThis.__cloud.user = null; globalThis.__cloud.state = null
   step(2); ok(D.dmReady(), 'missão cumprida e não coletada acende a bolinha na base')
   tapAt(391, 320); step(2); ok(mode() === 'missions', 'missões diárias: quadro de missões abre'); tapAt(240, 522); step(2); ok(mode() === 'dmis', 'card MISSÕES DIÁRIAS abre a tela'); ok(D.SCENES.includes('dmis'), 'a tela de missões diárias é desenhada como tela de menu (não como partida)')
   const w = () => new Promise((r) => setTimeout(r, 5))
-  tapAt(395, 210); step(2); await w(); ok(pay.length === 0, 'missão pela metade: COLETAR está bloqueado')
+  tapAt(395, 210); step(2); await w(); ok(pay.length === 0 && mode() !== 'dmis', 'missão pela metade: o botão vira JOGAR e leva ao jogo, sem pagar'); die(); await new Promise((r) => setTimeout(r, 5)); toBase(); tapAt(391, 320); step(2); tapAt(240, 522); step(2); ok(mode() === 'dmis', 'volta para a tela de missões diárias')
   tapAt(395, 342); step(2); await w(); step(2); ok(pay.length === 1 && pay[0] === 1 && C.dm.slots[1].claimed, 'coleta só a missão que escolheu (a média)')
   tapAt(395, 342); step(2); await w(); ok(pay.length === 1, 'não coleta a mesma missão duas vezes')
   tapAt(240, 620); step(2); await w(); ok(bon === 0, 'bônus bloqueado com 1 de 3 coletadas')
