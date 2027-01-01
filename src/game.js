@@ -338,7 +338,7 @@ function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.
  if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')
  if(S.sync=='ok'&&S.dm0&&cloud.dm&&cloud.dm.slots){const n=cloud.dm.slots.filter((x,i)=>x.prog>=x.alvo&&!S.dm0[i]).length;if(n)txt(n==1?'Missão diária concluída! Colete na base.':n+' missões diárias concluídas! Colete na base.',W/2,yT+28,14,'#ffc400')}}
 // ===== Área segura (base) e telas internas =====
-const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','mech','cristais','teste','missions','levelup','chapters','archive','card','cap'];
+const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','mech','cristais','dmis','teste','missions','levelup','chapters','archive','card','cap'];
 const HOT=[
  {id:'hangar',nome:'HANGAR',x:260,y:45,w:430,h:375,ok:1,ly:432},
  {id:'shop',nome:'LOJA',x:55,y:820,w:255,h:210,ok:1,ly:1042},
