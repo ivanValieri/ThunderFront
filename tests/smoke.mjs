@@ -9,8 +9,8 @@ let g = fs.readFileSync(SRC + '/game.js', 'utf8'); const gn = names(g)
 g = g.replace(ASSET, '').replace(/^import \{ cloud, submitRun[^\n]*\n/m, '').replaceAll('import.meta.glob(', '__glob(')
 for (const [x, y] of [['./economy.js', U(SRC + '/economy.js')], ['./audio.js', U(TMP + '/audio_t.mjs')], ['./story.js', U(SRC + '/story.js')], ['./radio.js', U(SRC + '/radio.js')]]) g = g.replace("from '" + x + "'", () => "from '" + y + "'")
 const imps = [...g.matchAll(/^import \{[^\n]*\n/gm)].map((m) => m[0]); for (const i of imps) g = g.replace(i, () => '')
-const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudCrystalWelcome=(...a)=>globalThis.__welcomeImpl?globalThis.__welcomeImpl(...a):Promise.resolve({}),fuseCloudCrystal=(...a)=>globalThis.__fuseImpl?globalThis.__fuseImpl(...a):Promise.resolve({}),equipCloudCrystal=(...a)=>globalThis.__equipImpl?globalThis.__equipImpl(...a):Promise.resolve({}),unequipCloudCrystal=(...a)=>globalThis.__unequipImpl?globalThis.__unequipImpl(...a):Promise.resolve({}),claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
-const tail = '\nglobalThis.__dbg={TEST,startTest,get totalPower(){return totalPower(PLANES[selIdx()])},get crR(){return crR},get crC(){return crC},get dailyAsked(){return dailyAsked},set dailyAsked(v){dailyAsked=v},useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
+const head = 'const __glob=()=>({});' + gn.map((n) => `const ${n}='${n}';`).join('') + "\nconst cloud=globalThis.__cloud,submitRun=globalThis.__submit,chooseCloudPlane=()=>{},buyCloudPlane=()=>{},claimCloudCrystalWelcome=(...a)=>globalThis.__welcomeImpl?globalThis.__welcomeImpl(...a):Promise.resolve({}),fuseCloudCrystal=(...a)=>globalThis.__fuseImpl?globalThis.__fuseImpl(...a):Promise.resolve({}),equipCloudCrystal=(...a)=>globalThis.__equipImpl?globalThis.__equipImpl(...a):Promise.resolve({}),unequipCloudCrystal=(...a)=>globalThis.__unequipImpl?globalThis.__unequipImpl(...a):Promise.resolve({}),claimCloudDailyMission=(...a)=>globalThis.__dmImpl?globalThis.__dmImpl(...a):Promise.resolve({}),claimCloudDailyBonus=(...a)=>globalThis.__dmBonusImpl?globalThis.__dmBonusImpl(...a):Promise.resolve({}),claimCloudWeekly=(...a)=>globalThis.__weeklyImpl?globalThis.__weeklyImpl(...a):Promise.resolve({}),claimCloudDaily=(...a)=>globalThis.__claimImpl?globalThis.__claimImpl(...a):Promise.resolve({}),buyCloudDrone=(...a)=>globalThis.__buyDroneImpl?globalThis.__buyDroneImpl(...a):Promise.resolve({}),chooseCloudDrone=async()=>true,saveCloudStory=globalThis.__saveStory||(()=>{});\n"
+const tail = '\nglobalThis.__dbg={TEST,startTest,get dmReady(){return dmReady},get totalPower(){return totalPower(PLANES[selIdx()])},get crR(){return crR},get crC(){return crC},get dailyAsked(){return dailyAsked},set dailyAsked(v){dailyAsked=v},useSkill,skillState,pRingGap,pMissile,pFan,pBurst,pSpiral,pWall,pBeam,bossPhase,bsc,get EB(){return EB},get PB(){return PB},reset,zigP,spawnForm,get S(){return S},get P(){return P},get E(){return E},get SAVE(){return SAVE},get CARD(){return CARD},get RAD(){return RAD},get PU(){return PU},get pendingCards(){return pendingCards},addE,kill,useBomb,start,story,misOpen,hurt,waveComp};\n'
 fs.writeFileSync(TMP + '/game_t.mjs', imps.join('') + head + g + tail)
 
 globalThis.__TESTE = 1
@@ -415,4 +415,34 @@ toBase(); tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 0; D.P.s
 await new Promise((r) => setTimeout(r, 5)); step(60)
 ok(mode() === 'over' && sent && sent[0] === 'infinito' && D.S.res && D.S.res.marcos.length === 1 && D.S.sync === 'ok' && D.S.newBest === true, 'logado: marcos do servidor chegam na tela de fim sem erro')
 globalThis.__cloud.user = null; globalThis.__cloud.state = null
+// ---- missões diárias (tela) ----
+{ die(); toBase(); const C = globalThis.__cloud
+  C.user = { id: 'u' }; C.state = { level: 8, coins: 100, xp: 0, daily: null, weekly: null }
+  C.dm = { dia: '2026-12-31', bonus: { moedas: 300 }, bonus_claimed: false, slots: [
+    { tipo: 'caca', dif: 'facil', alvo: 56, prog: 20, claimed: false, texto: 'Derrube 56 caças', rec: { moedas: 186 } },
+    { tipo: 'historia', dif: 'media', alvo: 1, prog: 1, claimed: false, texto: 'Vença 1 missão da história', rec: { xp: 310 } },
+    { tipo: 'onda', dif: 'dificil', alvo: 12, prog: 4, claimed: false, texto: 'Chegue à onda 12 no modo infinito', rec: { moedas: 496 } }] }
+  const pay = []; globalThis.__dmImpl = async (i) => { pay.push(i); const s = C.dm.slots[i]; if (s.claimed) return { error: 'already_claimed' }; if (s.prog < s.alvo) return { error: 'not_ready' }; s.claimed = true; return { moedas: s.rec.moedas || 0, xp: s.rec.xp || 0, level_up: false } }
+  let bon = 0; globalThis.__dmBonusImpl = async () => { bon++; C.dm.bonus_claimed = true; return { moedas: 300, cristal: { cor: 'azul', raridade: 'incomum', qtd: 1 } } }
+  step(2); ok(D.dmReady(), 'missão cumprida e não coletada acende a bolinha na base')
+  tapAt(391, 320); step(2); ok(mode() === 'missions', 'missões diárias: quadro de missões abre'); tapAt(240, 522); step(2); ok(mode() === 'dmis', 'card MISSÕES DIÁRIAS abre a tela')
+  const w = () => new Promise((r) => setTimeout(r, 5))
+  tapAt(395, 210); step(2); await w(); ok(pay.length === 0, 'missão pela metade: COLETAR está bloqueado')
+  tapAt(395, 342); step(2); await w(); step(2); ok(pay.length === 1 && pay[0] === 1 && C.dm.slots[1].claimed, 'coleta só a missão que escolheu (a média)')
+  tapAt(395, 342); step(2); await w(); ok(pay.length === 1, 'não coleta a mesma missão duas vezes')
+  tapAt(240, 620); step(2); await w(); ok(bon === 0, 'bônus bloqueado com 1 de 3 coletadas')
+  C.dm.slots[0].prog = 56; C.dm.slots[2].prog = 12; step(2); tapAt(395, 210); step(2); await w(); tapAt(395, 474); step(2); await w(); step(2)
+  ok(pay.length === 3 && C.dm.slots.every((x) => x.claimed), 'coleta as outras duas separadamente'); ok(!D.dmReady() === false, 'com as 3 coletadas, o bônus ainda pede coleta')
+  tapAt(240, 620); step(2); await w(); step(2); ok(bon === 1 && C.dm.bonus_claimed, 'bônus das 3 missões coletado'); tapAt(240, 620); step(2); await w(); ok(bon === 1, 'bônus não coleta duas vezes'); ok(!D.dmReady(), 'tudo coletado: bolinha apagada')
+  tapAt(240, 814); step(2); ok(mode() === 'missions', 'VOLTAR da tela de missões diárias vai ao quadro de missões')
+  C.dm = null; tapAt(240, 522); step(2); ok(mode() === 'dmis', 'sem dados carregados a tela abre sem quebrar'); step(3); tapAt(240, 814); step(2)
+  globalThis.__dmImpl = null; globalThis.__dmBonusImpl = null; C.dm = null; C.user = null; C.state = null; toBase() }
+// ---- missões diárias: aviso no fim da partida ----
+{ die(); toBase(); const C = globalThis.__cloud; C.user = { id: 'u' }; C.state = { level: 8, coins: 0, xp: 0, daily: null, weekly: null }
+  C.dm = { bonus: { moedas: 300 }, bonus_claimed: false, slots: [{ tipo: 'caca', dif: 'facil', alvo: 5, prog: 2, claimed: false, texto: 'x', rec: {} }, { tipo: 'chefes', dif: 'dificil', alvo: 9, prog: 0, claimed: false, texto: 'y', rec: {} }] }
+  globalThis.__submitImpl = async () => { C.dm.slots[0].prog = 5; return { xp_earned: 10, coins_earned: 5 } }
+  tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; step(150); D.hurt(); step(3)
+  await new Promise((r) => setTimeout(r, 5)); step(60)
+  ok(mode() === 'over' && D.S.sync === 'ok' && D.S.dm0 && D.S.dm0[0] === false && C.dm.slots[0].prog >= C.dm.slots[0].alvo, 'fim de partida: missão diária recém-cumprida é detectada')
+  globalThis.__submitImpl = null; C.dm = null; C.user = null; C.state = null; toBase() }
 process.exit(process.exitCode || 0)
