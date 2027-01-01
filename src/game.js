@@ -311,7 +311,7 @@ function leak(){const m=S.mis,d=m&&m.def||{atingida:'A VILA FOI ATINGIDA!',lk:['
 function winMission(){if(S.victory)return;S.victory=true;S.vt=0;S.tr={t:0,done:true};EB=[];if(S.mis&&S.mis.tipo=='chefe')S.bossDur=S.t-(S.bossT0||S.t);radio(S.mis?S.mis.r.vitoria:(S.story==1?'C1-06':'G11'))}
 function endRun(victory){if(mode=='over')return;mode='over';if(!victory)radio(S.vilaCaiu&&S.mis.def&&S.mis.def.fim||'G05');S.won=!!victory;S.ot=0;S.dur=Math.max((performance.now()-S.t0)/1000,S.t);S.xpRun=xpForRun(S.kills.caca,S.kills.bomb,S.bosses);const stg=Math.min(S.stage,S.bosses+1),mid=victory&&S.mid?S.mid:null;S.stars=starsOf();const st=story();
  if(S.test){S.sync='ok';S.res={xp_earned:0,coins_earned:0,level_before:0,level_after:0,level_up:false,mission_reward:null};return}
- if(logged()){S.sync='saving';S.res=null;submitRun(S.inf?'infinito':'historia',stg,S.dur,{caca:S.kills.caca,bombardeiro:S.kills.bomb},S.bosses,S.coins,mid,S.inf?S.wave:null).then(r=>{if(r&&!r.error){S.res=r;if(S.inf&&r.new_best)S.newBest=true;S.sync='ok';if(r.level_up)pendingLv=r.level_after}else{S.sync='err';S.err=(r&&r.error)||''}})}
+ if(logged()){S.sync='saving';S.res=null;S.dm0=cloud.dm&&cloud.dm.slots?cloud.dm.slots.map(x=>x.prog>=x.alvo):null;submitRun(S.inf?'infinito':'historia',stg,S.dur,{caca:S.kills.caca,bombardeiro:S.kills.bomb},S.bosses,S.coins,mid,S.inf?S.wave:null).then(r=>{if(r&&!r.error){S.res=r;if(S.inf&&r.new_best)S.newBest=true;S.sync='ok';if(r.level_up)pendingLv=r.level_after}else{S.sync='err';S.err=(r&&r.error)||''}})}
  else{const a=levelFromXp(SAVE.xp);let mr=null;if(mid&&!st.claimed.includes(mid)){const rc=MISSIONS[mid].rec;mr={xp:rc.xp,moedas:rc.moedas,first:true};st.claimed.push(mid)}
   SAVE.xp+=S.xpRun+(mr?mr.xp:0);SAVE.coins+=S.coins+(mr?mr.moedas:0);persist();const b=levelFromXp(SAVE.xp);S.res={xp_earned:S.xpRun,level_before:a,level_after:b,level_up:b>a,coins_earned:S.coins,mission_reward:mr};if(b>a)pendingLv=b}
  if(S.inf&&!logged()&&S.wave>(SAVE.bestWave||0)){SAVE.bestWave=S.wave;persist();S.newBest=true}
@@ -335,7 +335,8 @@ function drawOver(){X.fillStyle='#000b';X.fillRect(0,0,W,H);const M=!!S.mis,r=S.
   if(S.inf){const mk=r.marcos||[];if(mk.length){txt('MARCO '+mk.map(m=>'onda '+m.onda).join(' + ')+': +'+mk.reduce((a,m)=>a+m.xp,0)+' XP · +'+mk.reduce((a,m)=>a+m.moedas,0)+' moedas',W/2,yR,13,'#7CFC9A')}else if(r.marcos_hoje&&r.marcos_hoje.length>=3)txt('Marcos de hoje: limite de 3 atingido',W/2,yR,12,'#8a99b0')}
   const pr=levelProgress(xpNow());txt('NÍVEL '+pr.level,W/2,yL,20,'#fff');X.fillStyle='#fff3';X.fillRect(W/2-120,yB-10,240,10);X.fillStyle='#9fe3ff';X.fillRect(W/2-120,yB-10,240*pr.pct,10);
   if(r.cap_hit)txt('Teto diário de ganhos atingido: ganhos reduzidos',W/2,yN,13,'#ffb36b');else if(r.level_up)txt('SUBIU DE NÍVEL!',W/2,yN,16,'#7CFC9A')}
- if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')}
+ if(S.ot>.8&&S.sync!='saving')txt('Toque para continuar',W/2,yT,16,'#9fc4ff')
+ if(S.sync=='ok'&&S.dm0&&cloud.dm&&cloud.dm.slots){const n=cloud.dm.slots.filter((x,i)=>x.prog>=x.alvo&&!S.dm0[i]).length;if(n)txt(n==1?'Missão diária concluída! Colete na base.':n+' missões diárias concluídas! Colete na base.',W/2,yT+28,14,'#ffc400')}}
 // ===== Área segura (base) e telas internas =====
 const SX=W/941,SY=H/1672,SCENES=['title','hangar','shop','drones','daily','mech','cristais','teste','missions','levelup','chapters','archive','card','cap'];
 const HOT=[
