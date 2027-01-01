@@ -1,11 +1,12 @@
 import { supabase } from './supabase.js'
 
 // Estado da conta do jogador logado (vem do servidor; o jogo só lê e pede ações)
-export const cloud = { user: null, state: null }
+export const cloud = { user: null, state: null, dm: null }
 
 export async function refresh() {
-  if (!cloud.user) { cloud.state = null; return null }
-  const { data, error } = await supabase.rpc('get_my_state')
+  if (!cloud.user) { cloud.state = null; cloud.dm = null; return null }
+  const [{ data, error }, dm] = await Promise.all([supabase.rpc('get_my_state'), supabase.rpc('get_daily_missions')])
+  if (!dm.error && dm.data) cloud.dm = dm.data
   if (error) { console.error(error); return cloud.state }
   cloud.state = data
   return data
@@ -72,6 +73,10 @@ export async function claimCloudWeekly() {
   await refresh()
   return data
 }
+
+// Missões diárias: 3 por dia, cada uma resgatada separadamente; bônus ao resgatar as 3
+export const claimCloudDailyMission = (slot) => crystalCall('claim_daily_mission', { p_slot: slot })
+export const claimCloudDailyBonus = () => crystalCall('claim_daily_missions_bonus', {})
 
 // Cristais: fusao 4 por 1 (sorteio no servidor), equipar e retirar da roleta
 const crystalCall = async (fn, args) => {

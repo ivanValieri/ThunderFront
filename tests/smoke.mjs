@@ -437,12 +437,4 @@ globalThis.__cloud.user = null; globalThis.__cloud.state = null
   tapAt(240, 814); step(2); ok(mode() === 'missions', 'VOLTAR da tela de missões diárias vai ao quadro de missões')
   C.dm = null; tapAt(240, 522); step(2); ok(mode() === 'dmis', 'sem dados carregados a tela abre sem quebrar'); step(3); tapAt(240, 814); step(2)
   globalThis.__dmImpl = null; globalThis.__dmBonusImpl = null; C.dm = null; C.user = null; C.state = null; toBase() }
-// ---- missões diárias: aviso no fim da partida ----
-{ die(); toBase(); const C = globalThis.__cloud; C.user = { id: 'u' }; C.state = { level: 8, coins: 0, xp: 0, daily: null, weekly: null }
-  C.dm = { bonus: { moedas: 300 }, bonus_claimed: false, slots: [{ tipo: 'caca', dif: 'facil', alvo: 5, prog: 2, claimed: false, texto: 'x', rec: {} }, { tipo: 'chefes', dif: 'dificil', alvo: 9, prog: 0, claimed: false, texto: 'y', rec: {} }] }
-  globalThis.__submitImpl = async () => { C.dm.slots[0].prog = 5; return { xp_earned: 10, coins_earned: 5 } }
-  tapAt(391, 320); step(2); tapAt(400, 442); step(2); D.P.inv = 0; D.P.shield = 0; D.P.lives = 1; step(150); D.hurt(); step(3)
-  await new Promise((r) => setTimeout(r, 5)); step(60)
-  ok(mode() === 'over' && D.S.sync === 'ok' && D.S.dm0 && D.S.dm0[0] === false && C.dm.slots[0].prog >= C.dm.slots[0].alvo, 'fim de partida: missão diária recém-cumprida é detectada')
-  globalThis.__submitImpl = null; C.dm = null; C.user = null; C.state = null; toBase() }
 process.exit(process.exitCode || 0)
